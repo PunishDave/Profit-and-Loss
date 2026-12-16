@@ -9,31 +9,23 @@ local function equal(actual, expected, context)
     assert(actual == expected, (context or "check") .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
 end
 
-local s = L.New(50000, 100)
+local s = L.New(50000)
 L.Record(s, 62503) -- Loot / vendor sale.
 L.Record(s, 54003) -- Repair / purchase.
 L.Record(s, 54003) -- Duplicate money event.
 equal(s.income, 12503, "income")
 equal(s.spent, 8500, "spending")
 equal(L.Net(s), 4003, "net matches wallet change")
-equal(L.Rate(s, 3700), 4003, "hourly net")
-equal(L.Rate(s, 100), 0, "no division by zero")
-local saved = L.Snapshot(s, 700)
-local resumed = L.Restore(saved, 54503, 5) -- GetTime can restart; exclude loading time.
+local saved = L.Snapshot(s)
+local resumed = L.Restore(saved, 54503)
 equal(resumed.income, 13003, "reload reconciles wallet")
-equal(L.Elapsed(resumed, 65), 660, "reload keeps active elapsed time")
 equal(L.Net(resumed), 4503, "reload preserves net")
 equal(saved.income, 12503, "snapshot is independent")
 L.Record(resumed, 0)
 equal(L.Net(resumed), -50000, "spending down to zero")
-equal(L.Rate(resumed, 3605), -42857, "negative rate rounds towards zero")
-equal(L.Restore({ income = "broken" }, 100, 5).income, 0, "invalid saved session")
-equal(L.Restore(nil, 100, 5).lastMoney, 100, "missing saved session")
-equal(L.Restore({ income = 0/0, spent = 0, lastMoney = 0, elapsed = 0 }, 100, 5).lastMoney, 100, "NaN saved session")
-equal(D.Duration(0), "00:00")
-equal(D.Duration(3599), "59:59")
-equal(D.Duration(3600), "1h 00m")
-equal(D.Duration(360000), "100h 00m")
+equal(L.Restore({ income = "broken" }, 100).income, 0, "invalid saved session")
+equal(L.Restore(nil, 100).lastMoney, 100, "missing saved session")
+equal(L.Restore({ income = 0/0, spent = 0, lastMoney = 0 }, 100).lastMoney, 100, "NaN saved session")
 local function plain(value) return (value:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 equal(plain(D.Money(0, true)), "0c")
 equal(plain(D.Money(12345, true)), "+1g 23s 45c")
@@ -41,7 +33,7 @@ equal(plain(D.Money(-99, true)), "-99c")
 equal(plain(D.Money(10000000000)), "1000000g 0s 0c")
 
 -- Exercise the actual addon event handlers and user actions with a small UI double.
-local widgets, money, now, popup = {}, 50000, 100
+local widgets, money, popup = {}, 50000
 local Widget = {}
 Widget.__index = Widget
 local function widget(name)
@@ -76,7 +68,6 @@ function Widget:IsShown() return self.shown end
 function Widget:SetShown(value) if value then self:Show() else self:Hide() end end
 CreateFrame = function(_, name) return widget(name) end
 GetMoney = function() return money end
-GetTime = function() return now end
 strtrim = function(value) return value:match("^%s*(.-)%s*$") end
 STANDARD_TEXT_FONT, CANCEL = "font.ttf", "Cancel"
 StaticPopupDialogs, SlashCmdList, UIParent = {}, {}, {}
@@ -100,7 +91,7 @@ equal(ProfitAndLossDB, nil, "ignore unrelated addon load")
 fire(handler, "ADDON_LOADED", "ProfitAndLoss")
 fire(handler, "PLAYER_ENTERING_WORLD", true, false)
 equal(plain(ProfitAndLossWindow.net.text), "0c", "login baseline")
-money, now = 70000, 700
+money = 70000
 fire(handler, "PLAYER_MONEY")
 equal(plain(ProfitAndLossWindow.net.text), "+2g 0s 0c", "live profit")
 fire(handler, "PLAYER_ENTERING_WORLD", false, false)
@@ -112,19 +103,16 @@ fire(handler, "PLAYER_MONEY")
 SlashCmdList.PROFITANDLOSS("show")
 equal(plain(ProfitAndLossWindow.net.text), "+50s 0c", "tracking while hidden")
 fire(handler, "PLAYER_LOGOUT")
-equal(ProfitAndLossDB.session.elapsed, 600, "snapshot on logout or reload")
+equal(ProfitAndLossDB.session.income, 20000, "snapshot on logout or reload")
 handler = loadAddon()
 fire(handler, "ADDON_LOADED", "ProfitAndLoss")
-now = 900
 fire(handler, "PLAYER_ENTERING_WORLD", false, true)
 equal(plain(ProfitAndLossWindow.net.text), "+50s 0c", "actual reload handler restores")
-equal(ProfitAndLossWindow.time.text, "10:00", "reload excludes load time")
 SlashCmdList.PROFITANDLOSS("reset")
 equal(popup, "PROFITANDLOSS_RESET", "reset opens confirmation")
 equal(plain(ProfitAndLossWindow.net.text), "+50s 0c", "reset does not clear before acceptance")
 StaticPopupDialogs[popup].OnAccept()
 equal(plain(ProfitAndLossWindow.net.text), "0c", "accept reset")
-equal(ProfitAndLossWindow.time.text, "00:00", "reset timer")
 SlashCmdList.PROFITANDLOSS("lock")
 equal(ProfitAndLossDB.locked, true)
 SlashCmdList.PROFITANDLOSS("unlock")

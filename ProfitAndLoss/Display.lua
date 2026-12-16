@@ -14,11 +14,3 @@ function Display.Money(copper, signed)
     parts[#parts + 1] = coins .. "|cffb88b6ac|r"
     return prefix .. table.concat(parts, " ")
 end
-
-function Display.Duration(seconds)
-    seconds = math.floor(seconds)
-    local hours = math.floor(seconds / 3600)
-    local minutes = math.floor(seconds / 60) % 60
-    if hours > 0 then return string.format("%dh %02dm", hours, minutes) end
-    return string.format("%02d:%02d", minutes, seconds % 60)
-end

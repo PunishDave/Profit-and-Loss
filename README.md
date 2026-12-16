@@ -4,7 +4,7 @@ A tiny session gold tracker for **World of Warcraft: Forever**, targeting interf
 
 ![Design preview](docs/preview.png)
 
-The window is **236 × 174 UI units** before your WoW UI scale. A charcoal background, thin border, muted gold heading, green profit, and coral losses keep it readable without competing with the game. Net gold is the main number; income, spending, net per hour, and session time sit underneath. The preview shows the intended layout at twice its native size; WoW's font rendering may differ.
+The window is **236 × 152 UI units** before your WoW UI scale. A charcoal background, thin border, muted gold heading, green profit, and coral losses keep it readable without competing with the game. Net gold is the main number; income and spending sit underneath, with a centered Reset button at the bottom. The preview shows the intended layout at twice its native size; WoW's font rendering may differ.
 
 ## Install
 
@@ -37,8 +37,6 @@ Tracking starts automatically when you enter the world. Drag the heading to move
 
 - **Session net:** income minus spending, matching the change in your character's carried gold since this session began.
 - **In / Out:** positive and negative changes reported by the client, respectively.
-- **/ hr:** session net divided by elapsed session time, including idle time. It can fluctuate sharply at the start.
-- **Time:** elapsed time in the current session. Loading between zones counts; time spent reloading the UI is excluded.
 
 Looted coins, vendor sales, repairs, travel, training, auction payments, mail, trades, and any bank transfers that change carried gold all affect the totals. This first version measures **cash flow**: it cannot distinguish a transfer from earnings, and it does not estimate the value of unsold items. If the client combines several changes into one money event, In and Out reflect that combined change. Net remains the wallet difference.
 
@@ -56,7 +54,7 @@ luac5.1 -p ProfitAndLoss/Ledger.lua ProfitAndLoss/Display.lua ProfitAndLoss/Addo
 python3 scripts/package.py
 ```
 
-The tests cover money movements, duplicate events, zero balance, negative rates, saved-state recovery, reloads, zone changes, hidden tracking, reset confirmation, and a fresh login. UI event tests use a small simulated WoW environment. **This has not yet been tested inside the Forever client.**
+The tests cover money movements, duplicate events, zero balance, saved-state recovery, reloads, zone changes, hidden tracking, reset confirmation, and a fresh login. UI event tests use a small simulated WoW environment. **This has not yet been tested inside the Forever client.**
 
 In-game acceptance check: sell something, buy something or repair, compare net against your starting gold, then `/reload`. Confirm the totals survive, zoning does not reset them, hiding continues tracking, and logging out and back in starts at zero. Check dragging, position persistence, reset cancellation/acceptance, and your preferred UI scale.
 

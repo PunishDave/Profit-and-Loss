@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="510" viewBox="0 0 660 510">
-  <rect width="660" height="510" fill="#14191f"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="466" viewBox="0 0 660 466">
+  <rect width="660" height="466" fill="#14191f"/>
   <text x="94" y="45" fill="#a8afb7" font-family="Arial, sans-serif" font-size="11" letter-spacing="2">WORLD OF WARCRAFT: FOREVER</text>
   <text x="94" y="72" fill="#ece9e1" font-family="Arial, sans-serif" font-size="20">A little window. Your whole session.</text>
   <g transform="translate(94 105) scale(2)" font-family="Arial, sans-serif">
-    <rect x="0.5" y="0.5" width="235" height="173" fill="#101216" stroke="#3b3d45"/>
+    <rect x="0.5" y="0.5" width="235" height="151" fill="#101216" stroke="#3b3d45"/>
     <text x="14" y="19" fill="#e0bd70" font-size="10">PROFIT &amp; LOSS</text>
     <text x="217" y="19" fill="#858b98" font-size="11">x</text>
     <text x="14" y="44" fill="#858b98" font-size="9">SESSION NET</text>
@@ -13,9 +13,7 @@
     <text x="222" y="102" text-anchor="end" fill="#7ad9a8" font-size="11">15<tspan fill="#e0bd70">g</tspan> 62<tspan fill="#b8bec9">s</tspan> 80<tspan fill="#b88b6a">c</tspan></text>
     <text x="14" y="121" fill="#999fad" font-size="11">Out</text>
     <text x="222" y="121" text-anchor="end" fill="#f57d75" font-size="11">3<tspan fill="#e0bd70">g</tspan> 14<tspan fill="#b8bec9">s</tspan> 50<tspan fill="#b88b6a">c</tspan></text>
-    <text x="14" y="143" fill="#b3bac7" font-size="10">+16<tspan fill="#e0bd70">g</tspan> 64<tspan fill="#b8bec9">s</tspan> 40<tspan fill="#b88b6a">c</tspan><tspan fill="#858b98"> / hr</tspan></text>
-    <text x="222" y="143" text-anchor="end" fill="#858b98" font-size="10">45:00</text>
-    <text x="220" y="168" text-anchor="end" fill="#858b98" font-size="10">Reset</text>
+    <text x="118" y="143" text-anchor="middle" fill="#858b98" font-size="10">Reset</text>
   </g>
-  <text x="94" y="481" fill="#858b98" font-family="Arial, sans-serif" font-size="12">236 × 174 UI units · shown at 2× · design reference</text>
+  <text x="94" y="437" fill="#858b98" font-family="Arial, sans-serif" font-size="12">236 × 152 UI units · shown at 2× · design reference</text>
 </svg>

@@ -19,7 +19,7 @@ end
 
 local function update()
     if not session or not window then return end
-    local now, net = GetTime(), Ledger.Net(session)
+    local net = Ledger.Net(session)
     window.net:SetText(Display.Money(net, true))
     window.net:SetTextColor(colorFor(net))
     window.net:SetFont(STANDARD_TEXT_FONT, 22, "")
@@ -27,13 +27,11 @@ local function update()
     if width > 208 then window.net:SetFont(STANDARD_TEXT_FONT, math.max(12, 22 * 208 / width), "") end
     window.income:SetText(Display.Money(session.income))
     window.spent:SetText(Display.Money(session.spent))
-    window.rate:SetText(Display.Money(Ledger.Rate(session, now), true) .. " |cff858b98/ hr|r")
-    window.time:SetText(Display.Duration(Ledger.Elapsed(session, now)))
 end
 
 local function reset()
-    session = Ledger.New(GetMoney(), GetTime())
-    db.session = Ledger.Snapshot(session, GetTime())
+    session = Ledger.New(GetMoney())
+    db.session = Ledger.Snapshot(session)
     update()
 end
 
@@ -54,7 +52,7 @@ end
 local function buildWindow()
     local frame = CreateFrame("Frame", "ProfitAndLossWindow", UIParent, "BackdropTemplate")
     window = frame
-    frame:SetSize(236, 174)
+    frame:SetSize(236, 152)
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -123,28 +121,16 @@ local function buildWindow()
     end
     frame.income = row("In", -93, green)
     frame.spent = row("Out", -112, red)
-    frame.rate = text(frame, 10, 0.70, 0.73, 0.78)
-    frame.rate:SetPoint("TOPLEFT", 14, -135)
-    frame.rate:SetWidth(144)
-    frame.rate:SetJustifyH("LEFT")
-    frame.rate:SetWordWrap(false)
-    frame.time = text(frame, 10, 0.52, 0.55, 0.60)
-    frame.time:SetPoint("TOPRIGHT", -14, -135)
     local resetButton = CreateFrame("Button", nil, frame)
     resetButton:SetSize(42, 18)
-    resetButton:SetPoint("BOTTOMRIGHT", -9, -1)
+    resetButton:SetPoint("BOTTOM", 0, 3)
     resetButton:SetNormalFontObject("GameFontDisableSmall")
     resetButton:SetHighlightFontObject("GameFontHighlightSmall")
     resetButton:SetText("Reset")
     resetButton:SetScript("OnClick", function() StaticPopup_Show("PROFITANDLOSS_RESET") end)
-    resetButton:SetScript("OnEnter", function(self) tooltip(self, "New session", { "Clear these totals and restart the timer." }) end)
+    resetButton:SetScript("OnEnter", function(self) tooltip(self, "New session", { "Clear these totals and start a new session." }) end)
     resetButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local accumulated = 0
-    frame:SetScript("OnUpdate", function(_, elapsed)
-        accumulated = accumulated + elapsed
-        if accumulated >= 1 then accumulated = 0; update() end
-    end)
     frame:SetScript("OnShow", update)
     frame:SetShown(not db.hidden)
 end
@@ -190,9 +176,9 @@ events:SetScript("OnEvent", function(self, event, ...)
         if session or not db then return end
         local _, isReloadingUI = ...
         if isReloadingUI then
-            session = Ledger.Restore(db.session, GetMoney(), GetTime())
+            session = Ledger.Restore(db.session, GetMoney())
         else
-            session = Ledger.New(GetMoney(), GetTime())
+            session = Ledger.New(GetMoney())
         end
         buildWindow()
         update()
@@ -201,7 +187,7 @@ events:SetScript("OnEvent", function(self, event, ...)
         update()
     elseif event == "PLAYER_LOGOUT" and session then
         Ledger.Record(session, GetMoney())
-        db.session = Ledger.Snapshot(session, GetTime())
+        db.session = Ledger.Snapshot(session)
         savePosition()
     end
 end)
