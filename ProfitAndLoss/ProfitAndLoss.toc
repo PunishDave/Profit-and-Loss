@@ -1,10 +1,11 @@
 ## Interface: 16001
 ## Title: Profit & Loss
-## Notes: A small, quiet session gold tracker for World of Warcraft: Forever.
+## Notes: A small session gold tracker with seven days of daily history for World of Warcraft: Forever.
 ## Author: Dave
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariablesPerCharacter: ProfitAndLossDB
 
 Ledger.lua
 Display.lua
+History.lua
 Addon.lua

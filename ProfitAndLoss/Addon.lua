@@ -1,6 +1,6 @@
 local addonName, ns = ...
-local Ledger, Display = ns.Ledger, ns.Display
-local db, session, window
+local Ledger, Display, History = ns.Ledger, ns.Display, ns.History
+local db, session, window, historyDays, historyDay, dayTicker
 local events = CreateFrame("Frame")
 local green, red, neutral = { 0.48, 0.85, 0.66 }, { 0.96, 0.49, 0.46 }, { 0.89, 0.88, 0.84 }
 
@@ -17,21 +17,67 @@ local function savePosition()
     db.position = { point = point, relativePoint = relativePoint, x = x, y = y }
 end
 
+local function rollHistory()
+    local today = C_DateAndTime.GetCurrentCalendarTime()
+    local key = History.Key(today)
+    if historyDay == key then return false end
+    db.history, historyDays = History.Roll(db.history, today)
+    historyDay = key
+    return true
+end
+
+local function recordMoney()
+    rollHistory()
+    local delta = Ledger.Record(session, GetMoney())
+    History.Record(db.history, historyDay, delta)
+end
+
+local function fitMoney(label, amount, size, width, signed)
+    label:SetText(Display.Money(amount, signed))
+    label:SetFont(STANDARD_TEXT_FONT, size, "")
+    local measured = label:GetStringWidth()
+    if measured > width then label:SetFont(STANDARD_TEXT_FONT, math.max(8, size * width / measured), "") end
+end
+
 local function update()
     if not session or not window then return end
+    rollHistory()
     local net = Ledger.Net(session)
-    window.net:SetText(Display.Money(net, true))
+    fitMoney(window.net, net, 22, 208, true)
     window.net:SetTextColor(colorFor(net))
-    window.net:SetFont(STANDARD_TEXT_FONT, 22, "")
-    local width = window.net:GetStringWidth()
-    if width > 208 then window.net:SetFont(STANDARD_TEXT_FONT, math.max(12, 22 * 208 / width), "") end
     window.income:SetText(Display.Money(session.income))
     window.spent:SetText(Display.Money(session.spent))
+    if window.activeTab == "history" then
+        for i, day in ipairs(historyDays) do
+            local row, entry = window.historyRows[i], db.history[day.key]
+            local dayNet = entry.income - entry.spent
+            row.day = day
+            row.label:SetText(day.label)
+            fitMoney(row.net, dayNet, 11, 140, true)
+            row.net:SetTextColor(colorFor(dayNet))
+        end
+        local total = History.Total(db.history)
+        fitMoney(window.historyTotal, total, 12, 138, true)
+        window.historyTotal:SetTextColor(colorFor(total))
+    end
 end
 
 local function reset()
+    recordMoney()
     session = Ledger.New(GetMoney())
     db.session = Ledger.Snapshot(session)
+    update()
+end
+
+local function selectTab(tab)
+    window.activeTab = tab
+    window.sessionView:SetShown(tab == "session")
+    window.historyView:SetShown(tab == "history")
+    window:SetSize(236, tab == "history" and 252 or 176)
+    for name, button in pairs(window.tabs) do
+        button.label:SetTextColor(unpack(name == tab and { 0.88, 0.74, 0.44 } or { 0.52, 0.55, 0.60 }))
+        button.underline:SetShown(name == tab)
+    end
     update()
 end
 
@@ -52,7 +98,7 @@ end
 local function buildWindow()
     local frame = CreateFrame("Frame", "ProfitAndLossWindow", UIParent, "BackdropTemplate")
     window = frame
-    frame:SetSize(236, 152)
+    frame:SetSize(236, 176)
     frame:SetFrameStrata("MEDIUM")
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
@@ -79,7 +125,7 @@ local function buildWindow()
     header:SetScript("OnDragStart", function() if not db.locked then frame:StartMoving() end end)
     header:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); savePosition() end)
     header:SetScript("OnEnter", function(self)
-        tooltip(self, "Session gold", {
+        tooltip(self, "Gold tracking", {
             "Tracks changes to your carried gold, including trades, mail and bank transfers.",
             "Unsold items are not valued. Changes combined by the client count as one net movement.",
             "A new login starts fresh. /reload keeps this session.",
@@ -101,42 +147,116 @@ local function buildWindow()
     close:SetScript("OnEnter", function(self) tooltip(self, "Hide window", { "Tracking continues. Type /pnl to show again." }) end)
     close:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local caption = text(frame, 9, 0.52, 0.55, 0.60)
-    caption:SetPoint("TOPLEFT", 14, -36)
-    caption:SetText("SESSION NET")
-    frame.net = text(frame, 22, 0.89, 0.88, 0.84)
-    frame.net:SetPoint("TOPLEFT", 14, -50)
+    frame.tabs = {}
+    for i, name in ipairs({ "session", "history" }) do
+        local tabName = name
+        local button = CreateFrame("Button", nil, frame)
+        button:SetSize(60, 22)
+        button:SetPoint("TOPLEFT", 14 + (i - 1) * 72, -30)
+        button.label = text(button, 11, 0.52, 0.55, 0.60)
+        button.label:SetPoint("CENTER")
+        button.label:SetText(name == "session" and "Session" or "History")
+        button.underline = button:CreateTexture(nil, "ARTWORK")
+        button.underline:SetColorTexture(0.88, 0.74, 0.44, 0.85)
+        button.underline:SetSize(60, 1)
+        button.underline:SetPoint("BOTTOM")
+        button:SetScript("OnClick", function() selectTab(tabName) end)
+        button:SetScript("OnEnter", function(self)
+            if tabName == "history" then
+                tooltip(self, "Last 7 days", {
+                    "Today and the previous six calendar days, using realm time.",
+                    "Hover a day for income and spending. Session resets keep history.",
+                    "History starts when this version is installed; earlier days show 0c.",
+                })
+            end
+        end)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        frame.tabs[name] = button
+    end
 
-    local divider = frame:CreateTexture(nil, "ARTWORK")
+    local sessionView = CreateFrame("Frame", nil, frame)
+    sessionView:SetPoint("TOPLEFT", 0, -54)
+    sessionView:SetPoint("BOTTOMRIGHT")
+    frame.sessionView = sessionView
+    local caption = text(sessionView, 9, 0.52, 0.55, 0.60)
+    caption:SetPoint("TOPLEFT", 14, -6)
+    caption:SetText("SESSION NET")
+    frame.net = text(sessionView, 22, 0.89, 0.88, 0.84)
+    frame.net:SetPoint("TOPLEFT", 14, -20)
+
+    local divider = sessionView:CreateTexture(nil, "ARTWORK")
     divider:SetColorTexture(1, 1, 1, 0.08)
-    divider:SetPoint("TOPLEFT", 14, -82)
+    divider:SetPoint("TOPLEFT", 14, -52)
     divider:SetSize(208, 1)
     local function row(label, y, tint)
-        local name = text(frame, 11, 0.60, 0.63, 0.68)
+        local name = text(sessionView, 11, 0.60, 0.63, 0.68)
         name:SetPoint("TOPLEFT", 14, y)
         name:SetText(label)
-        local value = text(frame, 11, unpack(tint))
+        local value = text(sessionView, 11, unpack(tint))
         value:SetPoint("TOPRIGHT", -14, y)
         return value
     end
-    frame.income = row("In", -93, green)
-    frame.spent = row("Out", -112, red)
-    local resetButton = CreateFrame("Button", nil, frame)
+    frame.income = row("In", -63, green)
+    frame.spent = row("Out", -82, red)
+    local resetButton = CreateFrame("Button", nil, sessionView)
     resetButton:SetSize(42, 18)
     resetButton:SetPoint("BOTTOM", 0, 3)
     resetButton:SetNormalFontObject("GameFontDisableSmall")
     resetButton:SetHighlightFontObject("GameFontHighlightSmall")
     resetButton:SetText("Reset")
     resetButton:SetScript("OnClick", function() StaticPopup_Show("PROFITANDLOSS_RESET") end)
-    resetButton:SetScript("OnEnter", function(self) tooltip(self, "New session", { "Clear these totals and start a new session." }) end)
+    resetButton:SetScript("OnEnter", function(self) tooltip(self, "New session", { "Clear session totals. Your daily history is kept." }) end)
     resetButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    local historyView = CreateFrame("Frame", nil, frame)
+    historyView:SetPoint("TOPLEFT", 0, -54)
+    historyView:SetPoint("BOTTOMRIGHT")
+    frame.historyView, frame.historyRows = historyView, {}
+    local dayHeading = text(historyView, 9, 0.52, 0.55, 0.60)
+    dayHeading:SetPoint("TOPLEFT", 14, -6)
+    dayHeading:SetText("DAY")
+    local netHeading = text(historyView, 9, 0.52, 0.55, 0.60)
+    netHeading:SetPoint("TOPRIGHT", -14, -6)
+    netHeading:SetText("NET")
+    for i = 1, 7 do
+        local dayRow = CreateFrame("Frame", nil, historyView)
+        dayRow:SetSize(208, 20)
+        dayRow:SetPoint("TOPLEFT", 14, -20 - (i - 1) * 20)
+        dayRow:EnableMouse(true)
+        dayRow.label = text(dayRow, 11, 0.60, 0.63, 0.68)
+        dayRow.label:SetPoint("LEFT")
+        dayRow.net = text(dayRow, 11, unpack(neutral))
+        dayRow.net:SetPoint("RIGHT")
+        dayRow:SetScript("OnEnter", function(self)
+            if not self.day then return end
+            local entry = db.history[self.day.key]
+            if not entry then return end
+            tooltip(self, self.day.key .. " (realm time)", {
+                "In: " .. Display.Money(entry.income),
+                "Out: " .. Display.Money(entry.spent),
+                "Net: " .. Display.Money(entry.income - entry.spent, true),
+            })
+        end)
+        dayRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        frame.historyRows[i] = dayRow
+    end
+    local historyDivider = historyView:CreateTexture(nil, "ARTWORK")
+    historyDivider:SetColorTexture(1, 1, 1, 0.08)
+    historyDivider:SetSize(208, 1)
+    historyDivider:SetPoint("TOPLEFT", 14, -167)
+    local totalHeading = text(historyView, 10, 0.88, 0.74, 0.44)
+    totalHeading:SetPoint("TOPLEFT", 14, -179)
+    totalHeading:SetText("7-day net")
+    frame.historyTotal = text(historyView, 12, unpack(neutral))
+    frame.historyTotal:SetPoint("TOPRIGHT", -14, -178)
+
+    selectTab("session")
     frame:SetScript("OnShow", update)
     frame:SetShown(not db.hidden)
 end
 
 StaticPopupDialogs["PROFITANDLOSS_RESET"] = {
-    text = "Start a new Profit & Loss session? Current totals will be cleared.",
+    text = "Start a new Profit & Loss session? Session totals will be cleared. Daily history is kept.",
     button1 = "Reset", button2 = CANCEL,
     OnAccept = function() if session then reset() end end,
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
@@ -149,6 +269,10 @@ SlashCmdList.PROFITANDLOSS = function(message)
     local command = strtrim(message):lower()
     if command == "reset" then
         StaticPopup_Show("PROFITANDLOSS_RESET")
+    elseif command == "history" or command == "session" then
+        selectTab(command)
+        db.hidden = false
+        window:Show()
     elseif command == "lock" or command == "unlock" then
         db.locked = command == "lock"
         say(db.locked and "Position locked." or "Drag the header to move.")
@@ -162,7 +286,7 @@ SlashCmdList.PROFITANDLOSS = function(message)
         db.hidden = command == "hide" or (command == "" and window:IsShown())
         window:SetShown(not db.hidden)
     else
-        say("/pnl [show | hide | reset | lock | unlock | center]")
+        say("/pnl [show | hide | session | history | reset | lock | unlock | center]")
     end
 end
 
@@ -173,20 +297,29 @@ events:SetScript("OnEvent", function(self, event, ...)
         db = ProfitAndLossDB
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_ENTERING_WORLD" then
-        if session or not db then return end
+        if not db then return end
+        if session then
+            if rollHistory() then update() end
+            return
+        end
+        rollHistory()
         local _, isReloadingUI = ...
         if isReloadingUI then
-            session = Ledger.Restore(db.session, GetMoney())
+            local delta
+            session, delta = Ledger.Restore(db.session, GetMoney())
+            History.Record(db.history, historyDay, delta)
         else
             session = Ledger.New(GetMoney())
         end
         buildWindow()
         update()
+        -- One small check per minute also expires dates while idle or hidden.
+        dayTicker = C_Timer.NewTicker(60, function() if rollHistory() then update() end end)
     elseif event == "PLAYER_MONEY" and session then
-        Ledger.Record(session, GetMoney())
+        recordMoney()
         update()
     elseif event == "PLAYER_LOGOUT" and session then
-        Ledger.Record(session, GetMoney())
+        recordMoney()
         db.session = Ledger.Snapshot(session)
         savePosition()
     end

@@ -18,6 +18,7 @@ function Ledger.Record(session, money)
         session.spent = session.spent - delta
     end
     session.lastMoney = money
+    return delta
 end
 
 function Ledger.Net(session)
@@ -34,11 +35,11 @@ end
 function Ledger.Restore(saved, money)
     if type(saved) ~= "table" or not validNumber(saved.income)
         or not validNumber(saved.spent) or not validNumber(saved.lastMoney) then
-        return Ledger.New(money)
+        return Ledger.New(money), 0
     end
     local session = {
         income = saved.income, spent = saved.spent, lastMoney = saved.lastMoney,
     }
-    Ledger.Record(session, money)
-    return session
+    local delta = Ledger.Record(session, money)
+    return session, delta
 end

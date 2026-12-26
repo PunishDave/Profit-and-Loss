@@ -1,19 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="466" viewBox="0 0 660 466">
-  <rect width="660" height="466" fill="#14191f"/>
-  <text x="94" y="45" fill="#a8afb7" font-family="Arial, sans-serif" font-size="11" letter-spacing="2">WORLD OF WARCRAFT: FOREVER</text>
-  <text x="94" y="72" fill="#ece9e1" font-family="Arial, sans-serif" font-size="20">A little window. Your whole session.</text>
-  <g transform="translate(94 105) scale(2)" font-family="Arial, sans-serif">
-    <rect x="0.5" y="0.5" width="235" height="151" fill="#101216" stroke="#3b3d45"/>
-    <text x="14" y="19" fill="#e0bd70" font-size="10">PROFIT &amp; LOSS</text>
-    <text x="217" y="19" fill="#858b98" font-size="11">x</text>
-    <text x="14" y="44" fill="#858b98" font-size="9">SESSION NET</text>
-    <text x="14" y="70" fill="#7ad9a8" font-size="22">+12<tspan fill="#e0bd70">g</tspan> 48<tspan fill="#b8bec9">s</tspan> 30<tspan fill="#b88b6a">c</tspan></text>
-    <path d="M14 82.5H222" stroke="#ffffff" stroke-opacity=".08"/>
-    <text x="14" y="102" fill="#999fad" font-size="11">In</text>
-    <text x="222" y="102" text-anchor="end" fill="#7ad9a8" font-size="11">15<tspan fill="#e0bd70">g</tspan> 62<tspan fill="#b8bec9">s</tspan> 80<tspan fill="#b88b6a">c</tspan></text>
-    <text x="14" y="121" fill="#999fad" font-size="11">Out</text>
-    <text x="222" y="121" text-anchor="end" fill="#f57d75" font-size="11">3<tspan fill="#e0bd70">g</tspan> 14<tspan fill="#b8bec9">s</tspan> 50<tspan fill="#b88b6a">c</tspan></text>
-    <text x="118" y="143" text-anchor="middle" fill="#858b98" font-size="10">Reset</text>
-  </g>
-  <text x="94" y="437" fill="#858b98" font-family="Arial, sans-serif" font-size="12">236 × 152 UI units · shown at 2× · design reference</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="662" viewBox="0 0 1040 662">
+<rect width="1040" height="662" fill="#14191f"/>
+<g font-family="Arial, sans-serif">
+<text x="32" y="38" font-size="11" fill="#a8afb7" text-anchor="start">WORLD OF WARCRAFT: FOREVER</text>
+<text x="32" y="69" font-size="20" fill="#ece9e1" text-anchor="start">Your session. The last seven days.</text>
+<g transform="translate(32 100) scale(2)"><rect x=".5" y=".5" width="235" height="175" fill="#101216" stroke="#3b3d45"/>
+<text x="14" y="19" font-size="10" fill="#e0bd70" text-anchor="start">PROFIT &amp; LOSS</text>
+<text x="217" y="19" font-size="11" fill="#858b98" text-anchor="start">x</text>
+<text x="44" y="45" font-size="11" fill="#e0bd70" text-anchor="middle">Session</text>
+<text x="116" y="45" font-size="11" fill="#858b98" text-anchor="middle">History</text>
+<path d="M14 52h60" stroke="#e0bd70" stroke-opacity=".85"/>
+<text x="14" y="68" font-size="9" fill="#858b98" text-anchor="start">SESSION NET</text>
+<text x="14" y="94" font-size="22" fill="#7ad9a8" text-anchor="start">+12<tspan fill="#e0bd70">g</tspan> 48<tspan fill="#b8bec9">s</tspan> 30<tspan fill="#b88b6a">c</tspan></text>
+<path d="M14 106H222" stroke="#ffffff" stroke-opacity=".08"/>
+<text x="14" y="126" font-size="11" fill="#999fad" text-anchor="start">In</text>
+<text x="222" y="126" font-size="11" fill="#7ad9a8" text-anchor="end">15<tspan fill="#e0bd70">g</tspan> 62<tspan fill="#b8bec9">s</tspan> 80<tspan fill="#b88b6a">c</tspan></text>
+<text x="14" y="145" font-size="11" fill="#999fad" text-anchor="start">Out</text>
+<text x="222" y="145" font-size="11" fill="#f57d75" text-anchor="end">3<tspan fill="#e0bd70">g</tspan> 14<tspan fill="#b8bec9">s</tspan> 50<tspan fill="#b88b6a">c</tspan></text>
+<text x="118" y="167" font-size="10" fill="#858b98" text-anchor="middle">Reset</text>
+</g>
+<g transform="translate(536 100) scale(2)"><rect x=".5" y=".5" width="235" height="251" fill="#101216" stroke="#3b3d45"/>
+<text x="14" y="19" font-size="10" fill="#e0bd70" text-anchor="start">PROFIT &amp; LOSS</text>
+<text x="217" y="19" font-size="11" fill="#858b98" text-anchor="start">x</text>
+<text x="44" y="45" font-size="11" fill="#858b98" text-anchor="middle">Session</text>
+<text x="116" y="45" font-size="11" fill="#e0bd70" text-anchor="middle">History</text>
+<path d="M86 52h60" stroke="#e0bd70" stroke-opacity=".85"/>
+<text x="14" y="68" font-size="9" fill="#858b98" text-anchor="start">DAY</text>
+<text x="222" y="68" font-size="9" fill="#858b98" text-anchor="end">NET</text>
+<text x="14" y="88" font-size="11" fill="#999fad" text-anchor="start">Today</text>
+<text x="222" y="88" font-size="11" fill="#7ad9a8" text-anchor="end">+12<tspan fill="#e0bd70">g</tspan> 48<tspan fill="#b8bec9">s</tspan> 30<tspan fill="#b88b6a">c</tspan></text>
+<text x="14" y="108" font-size="11" fill="#999fad" text-anchor="start">25 Dec</text>
+<text x="222" y="108" font-size="11" fill="#f57d75" text-anchor="end">-2<tspan fill="#e0bd70">g</tspan> 10<tspan fill="#b8bec9">s</tspan> 0<tspan fill="#b88b6a">c</tspan></text>
+<text x="14" y="128" font-size="11" fill="#999fad" text-anchor="start">24 Dec</text>
+<text x="222" y="128" font-size="11" fill="#7ad9a8" text-anchor="end">+8<tspan fill="#e0bd70">g</tspan> 0<tspan fill="#b8bec9">s</tspan> 0<tspan fill="#b88b6a">c</tspan></text>
+<text x="14" y="148" font-size="11" fill="#999fad" text-anchor="start">23 Dec</text>
+<text x="222" y="148" font-size="11" fill="#e3e0d6" text-anchor="end">0<tspan fill="#b88b6a">c</tspan></text>
+<text x="14" y="168" font-size="11" fill="#999fad" text-anchor="start">22 Dec</text>
+<text x="222" y="168" font-size="11" fill="#7ad9a8" text-anchor="end">+5<tspan fill="#e0bd70">g</tspan> 25<tspan fill="#b8bec9">s</tspan> 0<tspan fill="#b88b6a">c</tspan></text>
+<text x="14" y="188" font-size="11" fill="#999fad" text-anchor="start">21 Dec</text>
+<text x="222" y="188" font-size="11" fill="#f57d75" text-anchor="end">-75<tspan fill="#b8bec9">s</tspan> 0<tspan fill="#b88b6a">c</tspan></text>
+<text x="14" y="208" font-size="11" fill="#999fad" text-anchor="start">20 Dec</text>
+<text x="222" y="208" font-size="11" fill="#7ad9a8" text-anchor="end">+3<tspan fill="#e0bd70">g</tspan> 0<tspan fill="#b8bec9">s</tspan> 0<tspan fill="#b88b6a">c</tspan></text>
+<path d="M14 221H222" stroke="#ffffff" stroke-opacity=".08"/>
+<text x="14" y="241" font-size="10" fill="#e0bd70" text-anchor="start">7-day net</text>
+<text x="222" y="241" font-size="12" fill="#7ad9a8" text-anchor="end">+25<tspan fill="#e0bd70">g</tspan> 88<tspan fill="#b8bec9">s</tspan> 30<tspan fill="#b88b6a">c</tspan></text>
+</g>
+<text x="32" y="482" font-size="12" fill="#858b98" text-anchor="start">Session · 236 × 176 UI units</text>
+<text x="536" y="637" font-size="12" fill="#858b98" text-anchor="start">History · 236 × 252 UI units · hover a day for In / Out</text>
+<text x="32" y="637" font-size="12" fill="#858b98" text-anchor="start">Shown at 2× · design reference</text>
+</g></svg>
