@@ -1,6 +1,7 @@
 local addonName, ns = ...
 local Ledger, Display, History = ns.Ledger, ns.Display, ns.History
 local db, session, window, historyDays, historyDay, dayTicker
+local worldReady = false
 local events = CreateFrame("Frame")
 local green, red, neutral = { 0.48, 0.85, 0.66 }, { 0.96, 0.49, 0.46 }, { 0.89, 0.88, 0.84 }
 
@@ -27,9 +28,15 @@ local function rollHistory()
 end
 
 local function recordMoney()
+    if not worldReady then return end
+    local money = GetMoney()
+    if not Ledger.ValidMoney(money) then return end
     rollHistory()
-    local delta = Ledger.Record(session, GetMoney())
+    local delta = Ledger.Record(session, money)
     History.Record(db.history, historyDay, delta)
+    -- Keep SavedVariables current even if a disconnect skips PLAYER_LOGOUT.
+    -- The game still controls when these variables are written to disk.
+    db.session = Ledger.Snapshot(session)
 end
 
 local function fitMoney(label, amount, size, width, signed)
@@ -50,7 +57,7 @@ local function update()
     if window.activeTab == "history" then
         for i, day in ipairs(historyDays) do
             local row, entry = window.historyRows[i], db.history[day.key]
-            local dayNet = entry.income - entry.spent
+            local dayNet = Ledger.Net(entry)
             row.day = day
             row.label:SetText(day.label)
             fitMoney(row.net, dayNet, 11, 140, true)
@@ -63,8 +70,10 @@ local function update()
 end
 
 local function reset()
-    recordMoney()
-    session = Ledger.New(GetMoney())
+    if not worldReady then return end
+    -- Reset only the session, using the last observed balance. History is
+    -- updated exclusively by observed money changes, never by this button.
+    session = Ledger.New(session.lastMoney)
     db.session = Ledger.Snapshot(session)
     update()
 end
@@ -128,7 +137,9 @@ local function buildWindow()
         tooltip(self, "Gold tracking", {
             "Tracks changes to your carried gold, including trades, mail and bank transfers.",
             "Unsold items are not valued. Changes combined by the client count as one net movement.",
-            "A new login starts fresh. /reload keeps this session.",
+            "Login and /reload keep this session. Reset starts a new one.",
+            session.openingNet ~= nil and ("Restored net: " .. Display.Money(session.openingNet, true)
+                .. ". In / Out show changes since recovery.") or "In / Out show the session's recorded gold changes.",
             db.locked and "Position locked. /pnl unlock to move." or "Drag this header to move. /pnl lock to lock.",
         })
     end)
@@ -231,11 +242,16 @@ local function buildWindow()
             if not self.day then return end
             local entry = db.history[self.day.key]
             if not entry then return end
-            tooltip(self, self.day.key .. " (realm time)", {
-                "In: " .. Display.Money(entry.income),
-                "Out: " .. Display.Money(entry.spent),
-                "Net: " .. Display.Money(entry.income - entry.spent, true),
-            })
+            local lines = {
+                (entry.openingNet ~= nil and "In since recovery: " or "In: ") .. Display.Money(entry.income),
+                (entry.openingNet ~= nil and "Out since recovery: " or "Out: ") .. Display.Money(entry.spent),
+                "Net: " .. Display.Money(Ledger.Net(entry), true),
+            }
+            if entry.openingNet ~= nil then
+                lines[#lines + 1] = "Restored net: " .. Display.Money(entry.openingNet, true)
+                lines[#lines + 1] = "Earlier income/spending is unavailable."
+            end
+            tooltip(self, self.day.key .. " (realm time)", lines)
         end)
         dayRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
         frame.historyRows[i] = dayRow
@@ -265,7 +281,7 @@ StaticPopupDialogs["PROFITANDLOSS_RESET"] = {
 SLASH_PROFITANDLOSS1 = "/pnl"
 SLASH_PROFITANDLOSS2 = "/profitandloss"
 SlashCmdList.PROFITANDLOSS = function(message)
-    if not session then return end
+    if not session or not worldReady then return end
     local command = strtrim(message):lower()
     if command == "reset" then
         StaticPopup_Show("PROFITANDLOSS_RESET")
@@ -298,33 +314,38 @@ events:SetScript("OnEvent", function(self, event, ...)
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not db then return end
+        worldReady = true
         if session then
-            if rollHistory() then update() end
+            recordMoney()
+            update()
             return
         end
         rollHistory()
-        local _, isReloadingUI = ...
-        if isReloadingUI then
-            local delta
-            session, delta = Ledger.Restore(db.session, GetMoney())
-            History.Record(db.history, historyDay, delta)
-        else
-            session = Ledger.New(GetMoney())
-        end
+        local money = GetMoney()
+        if not Ledger.ValidMoney(money) then worldReady = false; return end
+        session = Ledger.Restore(db.session, money)
+        db.session = Ledger.Snapshot(session)
         buildWindow()
         update()
         -- One small check per minute also expires dates while idle or hidden.
         dayTicker = C_Timer.NewTicker(60, function() if rollHistory() then update() end end)
-    elseif event == "PLAYER_MONEY" and session then
+    elseif event == "PLAYER_MONEY" and session and worldReady then
         recordMoney()
         update()
+    elseif event == "PLAYER_LEAVING_WORLD" and session then
+        -- Character data can be cleared after this event. Save the last known
+        -- state, never query the wallet again while leaving or at logout.
+        worldReady = false
+        db.session = Ledger.Snapshot(session)
     elseif event == "PLAYER_LOGOUT" and session then
-        recordMoney()
+        worldReady = false
+        if dayTicker then dayTicker:Cancel() end
         db.session = Ledger.Snapshot(session)
         savePosition()
     end
 end)
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("PLAYER_LEAVING_WORLD")
 events:RegisterEvent("PLAYER_MONEY")
 events:RegisterEvent("PLAYER_LOGOUT")

@@ -8,7 +8,7 @@ The window is **236 × 176 UI units** on Session and **236 × 252** on History, 
 
 ## Install
 
-Extract `dist/ProfitAndLoss-0.2.0.zip` into your Forever client's `Interface/AddOns` directory. The final layout must be:
+Extract `dist/ProfitAndLoss-0.2.2.zip` into your Forever client's `Interface/AddOns` directory. The final layout must be:
 
 ```text
 _forever_/Interface/AddOns/ProfitAndLoss/ProfitAndLoss.toc
@@ -26,6 +26,8 @@ When upgrading, replace the whole addon folder so the new `History.lua` file is 
 
 Tracking starts automatically when you enter the world. Drag the heading to move the window. **Reset** starts a fresh session after confirmation. The **x** hides the window while tracking continues.
 
+The current session is kept across logouts, disconnects, and `/reload` until you press Reset. Only gold changes observed while in the world are recorded. On login/reload, the current wallet establishes a fresh baseline without counting the wallet difference as income or spending.
+
 | Command | Action |
 | --- | --- |
 | `/pnl` | Toggle the window |
@@ -39,12 +41,24 @@ Tracking starts automatically when you enter the world. Drag the heading to move
 
 ## What the numbers mean
 
-- **Session net:** income minus spending, matching the change in your character's carried gold since this session began.
+- **Session net:** recorded income minus spending since Reset, plus any explicitly restored net. Login and logout do not count as transactions.
 - **In / Out:** positive and negative changes reported by the client, respectively.
 
 Looted coins, vendor sales, repairs, travel, training, auction payments, mail, trades, and any bank transfers that change carried gold all affect the totals. This first version measures **cash flow**: it cannot distinguish a transfer from earnings, and it does not estimate the value of unsold items. If the client combines several changes into one money event, In and Out reflect that combined change. Net remains the wallet difference.
 
-Each character keeps its own position, visibility, lock setting, and history. `/reload` preserves the session; a new login starts a fresh session. Reset clears only the session totals, keeping daily history intact.
+Each character keeps its own position, visibility, lock setting, session, and history. Reset clears only the session totals, keeping daily history intact.
+
+## Session persistence and history protection
+
+Version 0.2.0 started a new session on each login and read the wallet again during logout. If character data was unavailable then, a zero balance could be counted as spending the entire wallet. Version 0.2.1 saves the latest observed totals on every money event, pauses tracking when leaving the world, and saves that state at logout without reading the wallet again. Legitimate spending down to zero while in the world still counts.
+
+Version 0.2.2 keeps those persistence fixes and makes history read-only through addon controls. Reset asks for confirmation, then zeros the current session's In, Out, and Net using the last observed wallet as its baseline. It does not record a gold movement or change any day's totals. The day's history continues accumulating actual gold changes across all session resets.
+
+History changes only when actual gold changes are observed and when dates expire from the seven-day window. Tabs, visibility, position controls, login, logout, and Reset do not clear or rewrite it. The manual repair command introduced in 0.2.1 has been removed. There is no history reset, clear, or edit action.
+
+Any totals already repaired with 0.2.1 remain compatible and unchanged on upgrade. They keep the known restored net separate from subsequently observed In/Out, since the original gross breakdown is unavailable. Existing incorrect data is not automatically guessed or rewritten from the bag balance.
+
+WoW controls when SavedVariables reach disk. The addon keeps them current in memory, but a client crash or forced process termination can still lose changes since the game's last disk save.
 
 ## Seven-day history
 
@@ -52,11 +66,11 @@ History retains **today and the previous six calendar days**, using the realm's 
 
 Days without recorded activity show `0c`. History starts when version 0.2.0 is installed; earlier activity cannot be recovered. It tracks observed gold changes while the addon is running and does not infer earnings from wallet differences while logged out.
 
-On login, each gold change, tab opening, and a lightweight once-per-minute calendar check, the addon rolls the window forward as needed. Money changes are assigned to the current realm date immediately. Idle rows refresh within a minute of midnight. Dates outside the seven-day window are removed, including after a long absence. Only seven small records containing income and spending are saved per character; there is no transaction log, scrolling list, or per-frame timer.
+On login, each gold change, tab opening, and a lightweight once-per-minute calendar check, the addon rolls the window forward as needed. Money changes are assigned to the current realm date immediately. Idle rows refresh within a minute of midnight. Dates outside the seven-day window are removed, including after a long absence. Only seven small records containing income, spending, and an optional restored net are saved per character; there is no transaction log, scrolling list, or per-frame timer.
 
 ## Compatibility and validation
 
-Forever uses a modern UI API. This addon targets `16001` and uses the global `GetMoney()` API documented in the [Forever client source](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/PlayerScriptDocumentation.lua), basic frames with `BackdropTemplate`, and `PLAYER_MONEY`, `PLAYER_ENTERING_WORLD`, and `PLAYER_LOGOUT` events. Session handling uses the entering-world reload flag, avoiding a reset on zone changes. The [Forever addon kit's measured client baseline](https://github.com/Thunderz96/forever-addon-kit) documents the interface version and modern client architecture.
+Forever uses a modern UI API. This addon targets `16001` and uses the global `GetMoney()` API documented in the [Forever client source](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/PlayerScriptDocumentation.lua), basic frames with `BackdropTemplate`, and `PLAYER_MONEY`, `PLAYER_ENTERING_WORLD`, `PLAYER_LEAVING_WORLD`, and `PLAYER_LOGOUT` events. The [client's system event definitions](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SystemDocumentation.lua) include the lifecycle events. The [Forever addon kit's measured client baseline](https://github.com/Thunderz96/forever-addon-kit) documents the interface version and modern client architecture.
 
 History uses `C_DateAndTime.GetCurrentCalendarTime()` and `AdjustTimeByDays()` from the [Forever calendar API definitions](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/DateAndTimeDocumentation.lua), so the client handles month lengths, leap years, and calendar-day arithmetic.
 
@@ -68,9 +82,9 @@ luac5.1 -p ProfitAndLoss/Ledger.lua ProfitAndLoss/Display.lua ProfitAndLoss/Hist
 python3 scripts/package.py
 ```
 
-The tests cover money movements, duplicate events, zero balance, saved-state recovery, reloads, zone changes, hidden tracking, reset confirmation, and a fresh login. History checks cover daily income/spending, negative weekly totals, exactly seven dates, expiry after long absences, midnight rollover, year boundaries, leap days, DST dates, tab switching, and preservation across session resets and logins. UI event tests use a small simulated WoW environment. **This has not yet been tested inside the Forever client.**
+The tests cover money movements, duplicate events, zero balance, saved-state recovery, reloads, zone changes, hidden tracking, reset confirmation, and session persistence across login. History checks cover daily income/spending, negative weekly totals, exactly seven dates, expiry after long absences, midnight rollover, year boundaries, leap days, DST dates, tab switching, and preservation across session resets and logins. Regression tests reproduce a +4g session with a 172g wallet during zero/unavailable-wallet logout and disconnect without a logout event. They also verify real spending to zero, compatibility with previously restored totals, that manual controls preserve every field of all seven dates, and that post-reset earnings continue contributing to daily history once. UI event tests use a small simulated WoW environment. **Version 0.2.2 has not yet been tested inside the Forever client.**
 
-In-game acceptance check: sell something, buy something or repair, compare net against your starting gold, then `/reload`. Confirm the totals survive, zoning does not reset them, hiding continues tracking, and logging out and back in starts at zero. Check dragging, position persistence, reset cancellation/acceptance, and your preferred UI scale.
+In-game acceptance check: sell something, buy something or repair, compare net against the observed wallet changes, then `/reload`. Confirm the totals survive, zoning does not reset them, hiding continues tracking, and logging out and back in preserves the session and history. Check dragging, position persistence, reset cancellation/acceptance, and your preferred UI scale.
 
 On History, verify today's net changes by the same amount, hover to compare income/spending, then reset Session and confirm History remains unchanged. Confirm history survives logout/login and shows the right dates and totals when the realm date changes.
 

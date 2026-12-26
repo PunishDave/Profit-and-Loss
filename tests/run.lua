@@ -19,11 +19,12 @@ equal(s.spent, 8500, "spending")
 equal(L.Net(s), 4003, "net matches wallet change")
 local saved = L.Snapshot(s)
 local resumed = L.Restore(saved, 54503)
-equal(resumed.income, 13003, "reload reconciles wallet")
-equal(L.Net(resumed), 4503, "reload preserves net")
+equal(resumed.income, 12503, "restore keeps earned income")
+equal(L.Net(resumed), 4003, "restore rebases wallet without inventing a transaction")
+equal(resumed.lastMoney, 54503, "restore uses the loaded wallet as baseline")
 equal(saved.income, 12503, "snapshot is independent")
 L.Record(resumed, 0)
-equal(L.Net(resumed), -50000, "spending down to zero")
+equal(L.Net(resumed), -50500, "genuine spending down to zero still counts")
 equal(L.Restore({ income = "broken" }, 100).income, 0, "invalid saved session")
 equal(L.Restore(nil, 100).lastMoney, 100, "missing saved session")
 equal(L.Restore({ income = 0/0, spent = 0, lastMoney = 0 }, 100).lastMoney, 100, "NaN saved session")
@@ -86,6 +87,8 @@ equal(H.Total(history), 0, "invalid saved history repaired")
 
 -- Exercise the actual addon event handlers and user actions with a small UI double.
 local widgets, money, popup = {}, 50000
+local walletReads = 0
+local canReadWallet = true
 local tickers = {}
 C_Timer = { NewTicker = function(interval, callback)
     equal(interval, 60, "one lightweight calendar check per minute")
@@ -125,7 +128,11 @@ function Widget:Hide() self.shown = false end
 function Widget:IsShown() return self.shown end
 function Widget:SetShown(value) if value then self:Show() else self:Hide() end end
 CreateFrame = function(_, name) return widget(name) end
-GetMoney = function() return money end
+GetMoney = function()
+    assert(canReadWallet, "wallet must not be read while leaving or logging out")
+    walletReads = walletReads + 1
+    return money
+end
 strtrim = function(value) return value:match("^%s*(.-)%s*$") end
 STANDARD_TEXT_FONT, CANCEL = "font.ttf", "Cancel"
 StaticPopupDialogs, SlashCmdList, UIParent = {}, {}, {}
@@ -198,7 +205,7 @@ fire(handler, "PLAYER_LOGOUT")
 handler = loadAddon()
 fire(handler, "ADDON_LOADED", "ProfitAndLoss")
 fire(handler, "PLAYER_ENTERING_WORLD", true, false)
-equal(plain(ProfitAndLossWindow.net.text), "0c", "fresh login discards previous session")
+equal(plain(ProfitAndLossWindow.net.text), "+30s 0c", "fresh login restores previous session")
 equal(H.Total(ProfitAndLossDB.history), 8000, "fresh login preserves daily history")
 -- No money event at midnight: the calendar check still rolls all seven rows.
 SlashCmdList.PROFITANDLOSS("history")
@@ -213,15 +220,18 @@ fire(handler, "PLAYER_MONEY")
 equal(ProfitAndLossDB.history["2026-12-27"].spent, 20000, "midnight spending counted once")
 equal(ProfitAndLossDB.history["2026-12-26"].spent, 15000, "prior date unchanged")
 equal(plain(ProfitAndLossWindow.historyTotal.text), "-1g 20s 0c", "negative seven-day footer")
--- Reconcile money arriving during UI reload, once only.
+-- Rebase across UI reload without counting an unobserved wallet difference.
 fire(handler, "PLAYER_LOGOUT")
 money = 39000
 handler = loadAddon()
 fire(handler, "ADDON_LOADED", "ProfitAndLoss")
 fire(handler, "PLAYER_ENTERING_WORLD", false, true)
-equal(ProfitAndLossDB.history["2026-12-27"].income, 1000, "reload reconciles daily wallet change")
+equal(ProfitAndLossDB.history["2026-12-27"].income, 0, "reload wallet change is not income")
 fire(handler, "PLAYER_MONEY")
-equal(ProfitAndLossDB.history["2026-12-27"].income, 1000, "post-reload event not double counted")
+equal(ProfitAndLossDB.history["2026-12-27"].income, 0, "post-reload event does not invent earnings")
+money = 40000
+fire(handler, "PLAYER_MONEY")
+equal(ProfitAndLossDB.history["2026-12-27"].income, 1000, "live earnings after reload count")
 -- Hidden and idle: retention still expires, including across an offline gap.
 SlashCmdList.PROFITANDLOSS("hide")
 serverDate = { year = 2027, month = 1, monthDay = 10, hour = 12, minute = 0 }
@@ -229,4 +239,156 @@ tickers[#tickers]()
 equal(count(ProfitAndLossDB.history), 7, "hidden window retains exactly seven dates")
 equal(ProfitAndLossDB.history["2026-12-27"], nil, "hidden calendar check expires old data")
 equal(H.Total(ProfitAndLossDB.history), 0, "expired totals are removed")
+
+-- Regression: a +4g session must survive shutdown with a zero/unavailable
+-- wallet, even if the shutdown sends extra PLAYER_MONEY events.
+ProfitAndLossDB = {}
+serverDate = { year = 2026, month = 12, monthDay = 26, hour = 12, minute = 0 }
+money = 1680000
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+money = 1720000
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), 40000, "saved state is current before logout")
+equal(ProfitAndLossDB.session.lastMoney, 1720000, "saved baseline is current")
+local beforeLeavingReads = walletReads
+fire(handler, "PLAYER_LEAVING_WORLD")
+money, canReadWallet = 0, false
+fire(handler, "PLAYER_MONEY")
+fire(handler, "PLAYER_LOGOUT")
+equal(walletReads, beforeLeavingReads, "no shutdown wallet sampling")
+equal(L.Net(ProfitAndLossDB.session), 40000, "shutdown keeps +4g session")
+equal(H.Total(ProfitAndLossDB.history), 40000, "shutdown does not spend entire wallet")
+canReadWallet, money = true, 1720000
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(plain(ProfitAndLossWindow.net.text), "+4g 0s 0c", "relogin restores reported +4g")
+equal(H.Total(ProfitAndLossDB.history), 40000, "relogin history stays +4g with 172g in bags")
+-- A disconnect can skip PLAYER_LOGOUT. Session is already in SavedVariables.
+money = 1730000
+fire(handler, "PLAYER_MONEY")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 50000, "restore latest state without logout event")
+equal(H.Total(ProfitAndLossDB.history), 50000, "disconnect does not duplicate daily earnings")
+-- PLAYER_LOGOUT may also arrive without PLAYER_LEAVING_WORLD.
+beforeLeavingReads, canReadWallet = walletReads, false
+fire(handler, "PLAYER_LOGOUT")
+equal(walletReads, beforeLeavingReads, "direct logout does not read character data")
+equal(L.Net(ProfitAndLossDB.session), 50000, "direct logout preserves totals")
+canReadWallet = true
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+-- Zone loading zeroes are ignored, while actual zone travel costs are reconciled.
+fire(handler, "PLAYER_LEAVING_WORLD")
+money, canReadWallet = 0, false
+fire(handler, "PLAYER_MONEY")
+canReadWallet, money = true, 1729000
+fire(handler, "PLAYER_ENTERING_WORLD", false, false)
+equal(L.Net(ProfitAndLossDB.session), 49000, "zoning preserves session and counts real cost")
+equal(H.Total(ProfitAndLossDB.history), 49000, "zoning does not invent wallet-sized spending")
+money = nil
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), 49000, "invalid live wallet is ignored")
+money = 0
+fire(handler, "PLAYER_MONEY")
+equal(ProfitAndLossDB.session.lastMoney, 0, "a real zero wallet in the world is valid")
+equal(ProfitAndLossDB.session.spent, 1730000, "real spending to zero is fully counted")
+
+-- Manual controls cannot rewrite history, including the former repair command.
+ProfitAndLossDB = {
+    session = { income = 80000, spent = 1720000, lastMoney = 0 },
+    history = {
+        ["2026-12-26"] = { income = 80000, spent = 1720000 },
+        ["2026-12-25"] = { income = 100000, spent = 0 },
+    },
+}
+money = 1720000
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), -1640000, "existing bad data is not silently guessed away")
+local originalToday = ProfitAndLossDB.history["2026-12-26"]
+popup = nil
+SlashCmdList.PROFITANDLOSS("recover 4")
+equal(popup, nil, "former repair command cannot open a history editor")
+equal(StaticPopupDialogs.PROFITANDLOSS_RECOVER, nil, "history repair dialog removed")
+equal(ProfitAndLossDB.history["2026-12-26"], originalToday, "former repair command cannot replace today's entry")
+equal(L.Net(originalToday), -1640000, "manual commands do not adjust historic totals")
+
+-- Existing corrections from 0.2.1 remain valid across upgrade and login.
+ProfitAndLossDB = {
+    session = { income = 0, spent = 0, lastMoney = 1720000, openingNet = 40000 },
+    history = {
+        ["2026-12-26"] = { income = 0, spent = 0, openingNet = 40000 },
+        ["2026-12-25"] = { income = 100000, spent = 0 },
+    },
+}
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 40000, "upgrade retains an already corrected session")
+equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), 40000, "upgrade retains already corrected history")
+SlashCmdList.PROFITANDLOSS("history")
+equal(plain(ProfitAndLossWindow.historyTotal.text), "+14g 0s 0c", "footer includes restored net")
+ProfitAndLossWindow.historyRows[1].scripts.OnEnter(ProfitAndLossWindow.historyRows[1])
+money = 1725000
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), 45000, "earnings continue from restored session")
+equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), 45000, "earnings continue from restored today")
+fire(handler, "PLAYER_LOGOUT")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 45000, "restored net persists across login")
+equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), 45000, "restored daily net persists across login")
+
+-- Check every stored field, not just net, through reset and normal controls.
+local historyBefore, totalBefore = {}, H.Total(ProfitAndLossDB.history)
+for key, entry in pairs(ProfitAndLossDB.history) do
+    historyBefore[key] = { income = entry.income, spent = entry.spent, openingNet = entry.openingNet }
+end
+local readsBeforeReset = walletReads
+local resetButton
+for i = #widgets, 1, -1 do
+    if widgets[i].text == "Reset" and widgets[i].scripts.OnClick then resetButton = widgets[i]; break end
+end
+assert(resetButton, "session reset button exists")
+resetButton.scripts.OnClick()
+equal(popup, "PROFITANDLOSS_RESET", "reset button opens session-only confirmation")
+equal(L.Net(ProfitAndLossDB.session), 45000, "reset button waits for acceptance")
+StaticPopupDialogs[popup].OnAccept()
+equal(L.Net(ProfitAndLossDB.session), 0, "reset clears the restored session net")
+equal(ProfitAndLossDB.session.income, 0, "reset clears session income")
+equal(ProfitAndLossDB.session.spent, 0, "reset clears session spending")
+equal(ProfitAndLossDB.session.lastMoney, money, "reset keeps observed wallet baseline")
+equal(walletReads, readsBeforeReset, "reset does not sample gold or record a history movement")
+for _, command in ipairs({ "session", "history", "hide", "show", "lock", "unlock", "center", "recover 0", "clearhistory" }) do
+    SlashCmdList.PROFITANDLOSS(command)
+end
+for key, before in pairs(historyBefore) do
+    local after = ProfitAndLossDB.history[key]
+    equal(after.income, before.income, key .. " income unchanged by controls")
+    equal(after.spent, before.spent, key .. " spending unchanged by controls")
+    equal(after.openingNet, before.openingNet, key .. " restored net unchanged by controls")
+end
+equal(H.Total(ProfitAndLossDB.history), totalBefore, "reset and controls preserve seven-day net")
+-- Gold earned after reset contributes once to the new session and the same day.
+money = 1735000
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), 10000, "new session counts only post-reset earnings")
+equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), 55000, "today accumulates earnings across resets")
+equal(H.Total(ProfitAndLossDB.history), totalBefore + 10000, "weekly total counts post-reset earnings once")
+-- Reset also cannot consume an as-yet undelivered money notification.
+money = 1740000
+SlashCmdList.PROFITANDLOSS("reset")
+StaticPopupDialogs[popup].OnAccept()
+equal(H.Total(ProfitAndLossDB.history), totalBefore + 10000, "reset does not poll a pending gold change into history")
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), 60000, "pending real money event remains accounted for")
+equal(L.Net(ProfitAndLossDB.session), 5000, "pending event counts from last observed baseline")
 print(string.format("Passed %d checks (ledger, formatting, and addon lifecycle).", checks))

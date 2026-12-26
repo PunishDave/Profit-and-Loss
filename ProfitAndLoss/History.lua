@@ -23,6 +23,8 @@ function History.Roll(saved, today)
         history[key] = {
             income = type(entry) == "table" and validAmount(entry.income) and entry.income or 0,
             spent = type(entry) == "table" and validAmount(entry.spent) and entry.spent or 0,
+            openingNet = type(entry) == "table" and entry.openingNet ~= nil
+                and ns.Ledger.OpeningNet(entry) or nil,
         }
         days[#days + 1] = {
             key = key,
@@ -40,6 +42,6 @@ end
 
 function History.Total(history)
     local total = 0
-    for _, entry in pairs(history) do total = total + entry.income - entry.spent end
+    for _, entry in pairs(history) do total = total + ns.Ledger.Net(entry) end
     return total
 end
