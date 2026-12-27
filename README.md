@@ -4,15 +4,18 @@ A tiny session gold tracker with seven days of daily history for **World of Warc
 
 ![Design preview](docs/preview.png)
 
-The window is **236 × 176 UI units** on Session and **236 × 252** on History, before your WoW UI scale. A charcoal background, thin border, muted gold heading, green profit, and coral losses keep it readable without competing with the game. Session shows net gold, income, spending, and a centered Reset button. History shows seven simple daily net rows and their combined net at the bottom. Hover a day for its income and spending. The preview shows both tabs at twice their native size; WoW's font rendering may differ.
+The window is **236 × 176 UI units** on Session and **236 × 252** on History, before your WoW UI scale. The flat dark skin takes its cues from [ElvUI's dark panel styling](https://github.com/tukui-org/ElvUI/blob/main/ElvUI/Game/Shared/Defaults/Profile.lua): opaque charcoal panels, thin black borders, narrow outlined text, and a restrained blue active-tab accent. Green/red numbers show profit/loss, with muted grey currency units. Session has a recessed net panel and a centered flat Reset button. History keeps its seven simple rows, hover details, and combined net. The preview shows both tabs at twice their native size; WoW's font rendering may differ.
+
+This is a standalone skin and does not require ElvUI or bundle its code, fonts, or textures. It uses WoW's built-in Arial Narrow font and solid textures. Theme colors and font settings are centralized in `ProfitAndLoss/Theme.lua`. The visual update does not change accounting, saved sessions, or history.
 
 ## Install
 
-Extract `dist/ProfitAndLoss-0.2.2.zip` into your Forever client's `Interface/AddOns` directory. The final layout must be:
+Extract `dist/ProfitAndLoss-0.3.0.zip` into your Forever client's `Interface/AddOns` directory. The final layout must be:
 
 ```text
 _forever_/Interface/AddOns/ProfitAndLoss/ProfitAndLoss.toc
 _forever_/Interface/AddOns/ProfitAndLoss/Ledger.lua
+_forever_/Interface/AddOns/ProfitAndLoss/Theme.lua
 _forever_/Interface/AddOns/ProfitAndLoss/Display.lua
 _forever_/Interface/AddOns/ProfitAndLoss/History.lua
 _forever_/Interface/AddOns/ProfitAndLoss/Addon.lua
@@ -20,7 +23,7 @@ _forever_/Interface/AddOns/ProfitAndLoss/Addon.lua
 
 Alternatively, copy the repository's `ProfitAndLoss` folder there. Fully restart the game after first installing, then enable **Profit & Loss** on the character selection screen.
 
-When upgrading, replace the whole addon folder so the new `History.lua` file is included. Your saved per-character settings and session data remain compatible.
+When upgrading, replace the whole addon folder so `History.lua` and `Theme.lua` are included. Your saved per-character settings, session, and history remain compatible; leave your `WTF` saved-data folder intact.
 
 ## Use
 
@@ -78,14 +81,14 @@ Local validation:
 
 ```sh
 lua5.1 tests/run.lua
-luac5.1 -p ProfitAndLoss/Ledger.lua ProfitAndLoss/Display.lua ProfitAndLoss/History.lua ProfitAndLoss/Addon.lua
+luac5.1 -p ProfitAndLoss/Ledger.lua ProfitAndLoss/Theme.lua ProfitAndLoss/Display.lua ProfitAndLoss/History.lua ProfitAndLoss/Addon.lua
 python3 scripts/package.py
 ```
 
-The tests cover money movements, duplicate events, zero balance, saved-state recovery, reloads, zone changes, hidden tracking, reset confirmation, and session persistence across login. History checks cover daily income/spending, negative weekly totals, exactly seven dates, expiry after long absences, midnight rollover, year boundaries, leap days, DST dates, tab switching, and preservation across session resets and logins. Regression tests reproduce a +4g session with a 172g wallet during zero/unavailable-wallet logout and disconnect without a logout event. They also verify real spending to zero, compatibility with previously restored totals, that manual controls preserve every field of all seven dates, and that post-reset earnings continue contributing to daily history once. UI event tests use a small simulated WoW environment. **Version 0.2.2 has not yet been tested inside the Forever client.**
+The tests cover money movements, duplicate events, zero balance, saved-state recovery, reloads, zone changes, hidden tracking, reset confirmation, and session persistence across login. History checks cover daily income/spending, negative weekly totals, exactly seven dates, expiry after long absences, midnight rollover, year boundaries, leap days, DST dates, tab switching, and preservation across session resets and logins. Regression tests reproduce a +4g session with a 172g wallet during zero/unavailable-wallet logout and disconnect without a logout event. They also verify real spending to zero, compatibility with previously restored totals, that manual controls preserve every field of all seven dates, and that post-reset earnings continue contributing to daily history once. UI event tests use a small simulated WoW environment. **Version 0.3.0 has not yet been tested inside the Forever client.**
 
 In-game acceptance check: sell something, buy something or repair, compare net against the observed wallet changes, then `/reload`. Confirm the totals survive, zoning does not reset them, hiding continues tracking, and logging out and back in preserves the session and history. Check dragging, position persistence, reset cancellation/acceptance, and your preferred UI scale.
 
 On History, verify today's net changes by the same amount, hover to compare income/spending, then reset Session and confirm History remains unchanged. Confirm history survives logout/login and shows the right dates and totals when the realm date changes.
 
-`docs/preview.svg` is a design reference, not a captured in-game screenshot. The install ZIP contains only the five addon files.
+`docs/preview.svg` is a design reference, not a captured in-game screenshot. The install ZIP contains only the six addon files.

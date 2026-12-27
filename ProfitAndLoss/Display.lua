@@ -9,8 +9,9 @@ function Display.Money(copper, signed)
     local coins = amount % 100
     local prefix = copper < 0 and "-" or (signed and copper > 0 and "+" or "")
     local parts = {}
-    if gold > 0 then parts[#parts + 1] = gold .. "|cffe0bd70g|r" end
-    if silver > 0 or gold > 0 then parts[#parts + 1] = silver .. "|cffb8bec9s|r" end
-    parts[#parts + 1] = coins .. "|cffb88b6ac|r"
+    local unitColor = ns.Theme.unitColor
+    if gold > 0 then parts[#parts + 1] = gold .. unitColor .. "g|r" end
+    if silver > 0 or gold > 0 then parts[#parts + 1] = silver .. unitColor .. "s|r" end
+    parts[#parts + 1] = coins .. unitColor .. "c|r"
     return prefix .. table.concat(parts, " ")
 end

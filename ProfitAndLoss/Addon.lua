@@ -1,12 +1,13 @@
 local addonName, ns = ...
 local Ledger, Display, History = ns.Ledger, ns.Display, ns.History
+local Theme = ns.Theme
 local db, session, window, historyDays, historyDay, dayTicker
 local worldReady = false
 local events = CreateFrame("Frame")
-local green, red, neutral = { 0.48, 0.85, 0.66 }, { 0.96, 0.49, 0.46 }, { 0.89, 0.88, 0.84 }
+local green, red, neutral = Theme.gain, Theme.loss, Theme.text
 
 local function say(message)
-    DEFAULT_CHAT_FRAME:AddMessage("|cffe0bd70Profit & Loss:|r " .. message)
+    DEFAULT_CHAT_FRAME:AddMessage(Theme.accentColor .. "Profit & Loss:|r " .. message)
 end
 
 local function colorFor(amount)
@@ -41,16 +42,16 @@ end
 
 local function fitMoney(label, amount, size, width, signed)
     label:SetText(Display.Money(amount, signed))
-    label:SetFont(STANDARD_TEXT_FONT, size, "")
+    label:SetFont(Theme.font, size, Theme.fontFlags)
     local measured = label:GetStringWidth()
-    if measured > width then label:SetFont(STANDARD_TEXT_FONT, math.max(8, size * width / measured), "") end
+    if measured > width then label:SetFont(Theme.font, math.max(8, size * width / measured), Theme.fontFlags) end
 end
 
 local function update()
     if not session or not window then return end
     rollHistory()
     local net = Ledger.Net(session)
-    fitMoney(window.net, net, 22, 208, true)
+    fitMoney(window.net, net, 20, 204, true)
     window.net:SetTextColor(colorFor(net))
     window.income:SetText(Display.Money(session.income))
     window.spent:SetText(Display.Money(session.spent))
@@ -84,7 +85,8 @@ local function selectTab(tab)
     window.historyView:SetShown(tab == "history")
     window:SetSize(236, tab == "history" and 252 or 176)
     for name, button in pairs(window.tabs) do
-        button.label:SetTextColor(unpack(name == tab and { 0.88, 0.74, 0.44 } or { 0.52, 0.55, 0.60 }))
+        button.label:SetTextColor(unpack(name == tab and Theme.text or Theme.muted))
+        button:SetBackdropColor(unpack(name == tab and Theme.selected or Theme.inset))
         button.underline:SetShown(name == tab)
     end
     update()
@@ -92,15 +94,29 @@ end
 
 local function tooltip(owner, title, lines)
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(title, 0.88, 0.74, 0.44)
-    for _, line in ipairs(lines) do GameTooltip:AddLine(line, 0.76, 0.78, 0.82, true) end
+    GameTooltip:SetText(title, unpack(Theme.accent))
+    for _, line in ipairs(lines) do GameTooltip:AddLine(line, Theme.text[1], Theme.text[2], Theme.text[3], true) end
     GameTooltip:Show()
 end
 
 local function text(parent, size, r, g, b)
     local label = parent:CreateFontString(nil, "OVERLAY")
-    label:SetFont(STANDARD_TEXT_FONT, size, "")
+    label:SetFont(Theme.font, size, Theme.fontFlags)
     label:SetTextColor(r, g, b)
+    return label
+end
+
+local function panel(frame, background)
+    frame:SetBackdrop(Theme.backdrop)
+    frame:SetBackdropColor(unpack(background))
+    frame:SetBackdropBorderColor(unpack(Theme.border))
+end
+
+local function buttonText(button, caption, size)
+    local label = text(button, size, unpack(Theme.muted))
+    label:SetPoint("CENTER")
+    button:SetFontString(label)
+    button:SetText(caption)
     return label
 end
 
@@ -112,9 +128,12 @@ local function buildWindow()
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
-    frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    frame:SetBackdropColor(0.055, 0.063, 0.078, 0.94)
-    frame:SetBackdropBorderColor(0.23, 0.24, 0.27, 0.85)
+    panel(frame, Theme.background)
+    local titleBar = frame:CreateTexture(nil, "BACKGROUND")
+    titleBar:SetColorTexture(unpack(Theme.header))
+    titleBar:SetPoint("TOPLEFT", 1, -1)
+    titleBar:SetPoint("TOPRIGHT", -1, -1)
+    titleBar:SetHeight(25)
     local p = db.position
     local anchors = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
         RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
@@ -144,35 +163,45 @@ local function buildWindow()
         })
     end)
     header:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    local title = text(header, 10, 0.88, 0.74, 0.44)
-    title:SetPoint("LEFT", 13, 0)
-    title:SetText("PROFIT & LOSS")
+    local title = text(header, 11, unpack(Theme.text))
+    title:SetPoint("LEFT", 9, 2)
+    title:SetText("Profit & Loss")
 
-    local close = CreateFrame("Button", nil, frame)
-    close:SetSize(26, 28)
-    close:SetPoint("TOPRIGHT", -1, -1)
-    close:SetNormalFontObject("GameFontDisableSmall")
-    close:SetHighlightFontObject("GameFontHighlightSmall")
-    close:SetText("x")
+    local close = CreateFrame("Button", nil, frame, "BackdropTemplate")
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -2, -2)
+    panel(close, Theme.header)
+    local closeLabel = buttonText(close, "x", 11)
     close:SetScript("OnClick", function() db.hidden = true; frame:Hide() end)
-    close:SetScript("OnEnter", function(self) tooltip(self, "Hide window", { "Tracking continues. Type /pnl to show again." }) end)
-    close:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    close:SetScript("OnEnter", function(self)
+        closeLabel:SetTextColor(unpack(Theme.text))
+        self:SetBackdropBorderColor(unpack(Theme.accent))
+        tooltip(self, "Hide window", { "Tracking continues. Type /pnl to show again." })
+    end)
+    close:SetScript("OnLeave", function(self)
+        closeLabel:SetTextColor(unpack(Theme.muted))
+        self:SetBackdropBorderColor(unpack(Theme.border))
+        GameTooltip:Hide()
+    end)
 
     frame.tabs = {}
     for i, name in ipairs({ "session", "history" }) do
         local tabName = name
-        local button = CreateFrame("Button", nil, frame)
-        button:SetSize(60, 22)
-        button:SetPoint("TOPLEFT", 14 + (i - 1) * 72, -30)
-        button.label = text(button, 11, 0.52, 0.55, 0.60)
+        local button = CreateFrame("Button", nil, frame, "BackdropTemplate")
+        button:SetSize(108, 20)
+        button:SetPoint("TOPLEFT", 8 + (i - 1) * 112, -32)
+        panel(button, Theme.inset)
+        button.label = text(button, 11, unpack(Theme.muted))
         button.label:SetPoint("CENTER")
         button.label:SetText(name == "session" and "Session" or "History")
         button.underline = button:CreateTexture(nil, "ARTWORK")
-        button.underline:SetColorTexture(0.88, 0.74, 0.44, 0.85)
-        button.underline:SetSize(60, 1)
-        button.underline:SetPoint("BOTTOM")
+        button.underline:SetColorTexture(Theme.accent[1], Theme.accent[2], Theme.accent[3], 1)
+        button.underline:SetSize(106, 1)
+        button.underline:SetPoint("BOTTOM", 0, 1)
         button:SetScript("OnClick", function() selectTab(tabName) end)
         button:SetScript("OnEnter", function(self)
+            self:SetBackdropColor(unpack(Theme.hover))
+            self.label:SetTextColor(unpack(Theme.text))
             if tabName == "history" then
                 tooltip(self, "Last 7 days", {
                     "Today and the previous six calendar days, using realm time.",
@@ -181,7 +210,12 @@ local function buildWindow()
                 })
             end
         end)
-        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        button:SetScript("OnLeave", function(self)
+            local selected = frame.activeTab == tabName
+            self:SetBackdropColor(unpack(selected and Theme.selected or Theme.inset))
+            self.label:SetTextColor(unpack(selected and Theme.text or Theme.muted))
+            GameTooltip:Hide()
+        end)
         frame.tabs[name] = button
     end
 
@@ -189,18 +223,17 @@ local function buildWindow()
     sessionView:SetPoint("TOPLEFT", 0, -54)
     sessionView:SetPoint("BOTTOMRIGHT")
     frame.sessionView = sessionView
-    local caption = text(sessionView, 9, 0.52, 0.55, 0.60)
-    caption:SetPoint("TOPLEFT", 14, -6)
+    local netPanel = CreateFrame("Frame", nil, sessionView, "BackdropTemplate")
+    netPanel:SetSize(220, 50)
+    netPanel:SetPoint("TOPLEFT", 8, -4)
+    panel(netPanel, Theme.inset)
+    local caption = text(netPanel, 10, unpack(Theme.dim))
+    caption:SetPoint("TOPLEFT", 8, -6)
     caption:SetText("SESSION NET")
-    frame.net = text(sessionView, 22, 0.89, 0.88, 0.84)
-    frame.net:SetPoint("TOPLEFT", 14, -20)
-
-    local divider = sessionView:CreateTexture(nil, "ARTWORK")
-    divider:SetColorTexture(1, 1, 1, 0.08)
-    divider:SetPoint("TOPLEFT", 14, -52)
-    divider:SetSize(208, 1)
+    frame.net = text(netPanel, 20, unpack(neutral))
+    frame.net:SetPoint("TOPLEFT", 8, -21)
     local function row(label, y, tint)
-        local name = text(sessionView, 11, 0.60, 0.63, 0.68)
+        local name = text(sessionView, 11, unpack(Theme.muted))
         name:SetPoint("TOPLEFT", 14, y)
         name:SetText(label)
         local value = text(sessionView, 11, unpack(tint))
@@ -209,24 +242,33 @@ local function buildWindow()
     end
     frame.income = row("In", -63, green)
     frame.spent = row("Out", -82, red)
-    local resetButton = CreateFrame("Button", nil, sessionView)
-    resetButton:SetSize(42, 18)
-    resetButton:SetPoint("BOTTOM", 0, 3)
-    resetButton:SetNormalFontObject("GameFontDisableSmall")
-    resetButton:SetHighlightFontObject("GameFontHighlightSmall")
-    resetButton:SetText("Reset")
+    local resetButton = CreateFrame("Button", nil, sessionView, "BackdropTemplate")
+    resetButton:SetSize(76, 20)
+    resetButton:SetPoint("BOTTOM", 0, 5)
+    panel(resetButton, Theme.button)
+    local resetLabel = buttonText(resetButton, "Reset", 11)
     resetButton:SetScript("OnClick", function() StaticPopup_Show("PROFITANDLOSS_RESET") end)
-    resetButton:SetScript("OnEnter", function(self) tooltip(self, "New session", { "Clear session totals. Your daily history is kept." }) end)
-    resetButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    resetButton:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(unpack(Theme.hover))
+        self:SetBackdropBorderColor(unpack(Theme.accent))
+        resetLabel:SetTextColor(unpack(Theme.text))
+        tooltip(self, "New session", { "Clear session totals. Your daily history is kept." })
+    end)
+    resetButton:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(unpack(Theme.button))
+        self:SetBackdropBorderColor(unpack(Theme.border))
+        resetLabel:SetTextColor(unpack(Theme.muted))
+        GameTooltip:Hide()
+    end)
 
     local historyView = CreateFrame("Frame", nil, frame)
     historyView:SetPoint("TOPLEFT", 0, -54)
     historyView:SetPoint("BOTTOMRIGHT")
     frame.historyView, frame.historyRows = historyView, {}
-    local dayHeading = text(historyView, 9, 0.52, 0.55, 0.60)
+    local dayHeading = text(historyView, 10, unpack(Theme.dim))
     dayHeading:SetPoint("TOPLEFT", 14, -6)
     dayHeading:SetText("DAY")
-    local netHeading = text(historyView, 9, 0.52, 0.55, 0.60)
+    local netHeading = text(historyView, 10, unpack(Theme.dim))
     netHeading:SetPoint("TOPRIGHT", -14, -6)
     netHeading:SetText("NET")
     for i = 1, 7 do
@@ -234,7 +276,12 @@ local function buildWindow()
         dayRow:SetSize(208, 20)
         dayRow:SetPoint("TOPLEFT", 14, -20 - (i - 1) * 20)
         dayRow:EnableMouse(true)
-        dayRow.label = text(dayRow, 11, 0.60, 0.63, 0.68)
+        local highlight = dayRow:CreateTexture(nil, "BACKGROUND")
+        highlight:SetColorTexture(unpack(Theme.hover))
+        highlight:SetPoint("TOPLEFT", -5, 0)
+        highlight:SetPoint("BOTTOMRIGHT", 5, 0)
+        highlight:Hide()
+        dayRow.label = text(dayRow, 11, unpack(Theme.muted))
         dayRow.label:SetPoint("LEFT")
         dayRow.net = text(dayRow, 11, unpack(neutral))
         dayRow.net:SetPoint("RIGHT")
@@ -242,6 +289,7 @@ local function buildWindow()
             if not self.day then return end
             local entry = db.history[self.day.key]
             if not entry then return end
+            highlight:Show()
             local lines = {
                 (entry.openingNet ~= nil and "In since recovery: " or "In: ") .. Display.Money(entry.income),
                 (entry.openingNet ~= nil and "Out since recovery: " or "Out: ") .. Display.Money(entry.spent),
@@ -253,14 +301,14 @@ local function buildWindow()
             end
             tooltip(self, self.day.key .. " (realm time)", lines)
         end)
-        dayRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        dayRow:SetScript("OnLeave", function() highlight:Hide(); GameTooltip:Hide() end)
         frame.historyRows[i] = dayRow
     end
     local historyDivider = historyView:CreateTexture(nil, "ARTWORK")
-    historyDivider:SetColorTexture(1, 1, 1, 0.08)
+    historyDivider:SetColorTexture(unpack(Theme.separator))
     historyDivider:SetSize(208, 1)
     historyDivider:SetPoint("TOPLEFT", 14, -167)
-    local totalHeading = text(historyView, 10, 0.88, 0.74, 0.44)
+    local totalHeading = text(historyView, 11, unpack(Theme.text))
     totalHeading:SetPoint("TOPLEFT", 14, -179)
     totalHeading:SetText("7-day net")
     frame.historyTotal = text(historyView, 12, unpack(neutral))

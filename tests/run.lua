@@ -1,6 +1,7 @@
 -- Run from the repository root: lua5.1 tests/run.lua
 local ns = {}
 assert(loadfile("ProfitAndLoss/Ledger.lua"))("ProfitAndLoss", ns)
+assert(loadfile("ProfitAndLoss/Theme.lua"))("ProfitAndLoss", ns)
 assert(loadfile("ProfitAndLoss/Display.lua"))("ProfitAndLoss", ns)
 assert(loadfile("ProfitAndLoss/History.lua"))("ProfitAndLoss", ns)
 local L, D = ns.Ledger, ns.Display
@@ -114,6 +115,7 @@ function Widget:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0 end
 function Widget:ClearAllPoints() self.point = nil end
 function Widget:SetText(value) self.text = value end
 function Widget:SetFont(_, size) self.fontSize = size end
+function Widget:SetFontString(label) self.fontString = label end
 function Widget:GetStringWidth() return #plain(self.text or "") * self.fontSize * 0.5 end
 function Widget:CreateFontString() return widget() end
 function Widget:CreateTexture() return widget() end
