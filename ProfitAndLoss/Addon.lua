@@ -118,6 +118,7 @@ local function selectTab(tab)
         button.underline:SetShown(name == tab)
     end
     update()
+    ns.Settings.Layout()
 end
 
 local function tooltip(owner, title, lines)
@@ -250,13 +251,10 @@ local function buildWindow()
     netPanel:SetScript("OnEnter", function(self)
         local net = Display.Money(Ledger.Net(session), true)
         if frame.net:GetText() == net and frame.income:GetText() == Display.Money(session.income)
-            and frame.spent:GetText() == Display.Money(session.spent) and session.openingNet == nil then return end
-        local lines = {
-            "In: " .. Display.Money(session.income), "Out: " .. Display.Money(session.spent),
-        }
-        if session.openingNet ~= nil then
-            lines[#lines + 1] = "Restored net: " .. Display.Money(session.openingNet, true)
-            lines[#lines + 1] = "In / Out since correction."
+            and frame.spent:GetText() == Display.Money(session.spent) then return end
+        local lines = {}
+        if session.openingNet == nil then
+            lines = { "In: " .. Display.Money(session.income), "Out: " .. Display.Money(session.spent) }
         end
         tooltip(self, net, lines)
     end)
@@ -313,16 +311,16 @@ local function buildWindow()
             local entry = db.history[self.day.key]
             if not entry then return end
             highlight:Show()
-            local lines = {
-                (entry.openingNet ~= nil and "In since recovery: " or "In: ") .. Display.Money(entry.income),
-                (entry.openingNet ~= nil and "Out since recovery: " or "Out: ") .. Display.Money(entry.spent),
-            }
             local exactNet = Display.Money(Ledger.Net(entry), true)
-            if self.net:GetText() ~= exactNet then lines[#lines + 1] = "Net: " .. exactNet end
+            -- A legacy correction only has a verified net. Keep its internal
+            -- offset in the totals without exposing repair notes or inventing
+            -- an income/spending breakdown that was never recorded.
             if entry.openingNet ~= nil then
-                lines[#lines + 1] = "Restored net: " .. Display.Money(entry.openingNet, true)
-                lines[#lines + 1] = "Earlier income/spending is unavailable."
+                if self.net:GetText() ~= exactNet then tooltip(self, self.day.key, { exactNet }) end
+                return
             end
+            local lines = { "In: " .. Display.Money(entry.income), "Out: " .. Display.Money(entry.spent) }
+            if self.net:GetText() ~= exactNet then lines[#lines + 1] = "Net: " .. exactNet end
             tooltip(self, self.day.key, lines)
         end)
         dayRow:SetScript("OnLeave", function() highlight:Hide(); GameTooltip:Hide() end)
@@ -364,6 +362,7 @@ StaticPopupDialogs["PROFITANDLOSS_RESET"] = {
 
 -- A small UI-only interface: settings and export never receive mutable history.
 ns.Controls = {
+    GetWindowScale = function() return window:GetScale() end,
     GetOptions = function()
         return { scale = db.scale, visible = not db.hidden, locked = not not db.locked,
             minimapVisible = not db.minimapHidden, minimapAngle = db.minimapAngle }

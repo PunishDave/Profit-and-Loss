@@ -143,7 +143,8 @@ for _, method in ipairs({ "SetSize", "SetFrameStrata", "SetClampedToScreen", "Se
     "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetHeight", "RegisterForDrag",
     "StartMoving", "StopMovingOrSizing", "SetTextColor", "SetColorTexture", "SetNormalFontObject",
     "SetHighlightFontObject", "SetWidth", "SetJustifyH", "SetWordWrap", "SetFrameLevel", "RegisterForClicks",
-    "SetTexture", "SetTexCoord", "SetMultiLine", "SetAutoFocus", "SetMaxLetters", "SetCursorPosition" }) do
+    "SetTexture", "SetTexCoord", "SetMultiLine", "SetAutoFocus", "SetMaxLetters", "SetCursorPosition",
+    "SetHighlightTexture", "SetAllPoints", "AddMaskTexture", "SetDesaturated", "SetVertexColor" }) do
     Widget[method] = function() end
 end
 function Widget:SetPoint(...) self.point = { ... } end
@@ -171,12 +172,14 @@ function Widget:SetFont(_, size) self.fontSize = size end
 function Widget:SetFontString(label) self.fontString = label end
 function Widget:SetSize(width, height) self.width, self.height = width, height end
 function Widget:SetScale(scale) self.scale = scale end
+function Widget:GetScale() return self.scale or 1 end
 function Widget:GetWidth() return self.width or 0 end
 function Widget:GetHeight() return self.height or 0 end
 function Widget:GetEffectiveScale() return self.scale or 1 end
 function Widget:GetStringWidth() return #plain(self.text or "") * self.fontSize * 0.5 end
 function Widget:CreateFontString() return widget() end
 function Widget:CreateTexture() return widget() end
+function Widget:CreateMaskTexture() return widget() end
 function Widget:SetScript(name, fn) self.scripts[name] = fn end
 function Widget:RegisterEvent(name) self[name] = true end
 function Widget:UnregisterEvent(name) self[name] = nil end
@@ -513,9 +516,11 @@ equal(ProfitAndLossMinimapButton.scripts.OnUpdate, nil, "no minimap per-frame wo
 ProfitAndLossMinimapButton.scripts.OnClick(ProfitAndLossMinimapButton)
 equal(ProfitAndLossSettingsWindow:IsShown(), true, "minimap click opens settings")
 equal(ProfitAndLossSettingsWindow.scaleField:GetText(), "1", "settings show the current scale")
+equal(ProfitAndLossSettingsWindow:GetScale(), ProfitAndLossWindow:GetScale(), "settings use the tracker's chosen scale")
 ProfitAndLossSettingsWindow.scaleField:SetText("0.5")
 ProfitAndLossSettingsWindow.scaleField.scripts.OnEnterPressed()
 equal(ProfitAndLossDB.scale, 0.5, "settings apply scale")
+equal(ProfitAndLossSettingsWindow:GetScale(), 0.5, "settings resize immediately with the tracker")
 ProfitAndLossSettingsWindow.scaleField:SetText("0")
 ProfitAndLossSettingsWindow.scaleField.scripts.OnEnterPressed()
 equal(ProfitAndLossDB.scale, 0.5, "settings reject invalid scale")
@@ -531,6 +536,7 @@ settings.toggles.minimapVisible.scripts.OnClick(settings.toggles.minimapVisible)
 equal(ProfitAndLossMinimapButton:IsShown(), false, "settings can hide minimap launcher")
 settings.exportButton.scripts.OnClick()
 equal(ProfitAndLossExportWindow:IsShown(), true, "export button opens CSV dialog")
+equal(ProfitAndLossExportWindow:GetScale(), ProfitAndLossWindow:GetScale(), "export uses the same chosen scale")
 equal(ProfitAndLossExportWindow.edit.highlighted, true, "CSV is selected for copying")
 equal(ProfitAndLossExportWindow.csv:match("^date,income_gold,spent_gold,restored_net_gold,net_gold") ~= nil, true, "UI exports real CSV")
 local actualCSV = ProfitAndLossExportWindow.csv

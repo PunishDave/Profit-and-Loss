@@ -6,7 +6,7 @@ A small gold tracker for World of Warcraft: Forever. Shows session income, spend
 
 ## Install
 
-Copy the `ProfitAndLoss` folder into `_forever_/Interface/AddOns`, or extract the [addon ZIP](dist/ProfitAndLoss-0.4.1.zip) there.
+Copy the `ProfitAndLoss` folder into `_forever_/Interface/AddOns`, or extract the [addon ZIP](dist/ProfitAndLoss-0.4.3.zip) there.
 
 ```text
 _forever_/Interface/AddOns/ProfitAndLoss/ProfitAndLoss.toc
