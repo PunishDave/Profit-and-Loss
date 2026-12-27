@@ -4,6 +4,8 @@ assert(loadfile("ProfitAndLoss/Ledger.lua"))("ProfitAndLoss", ns)
 assert(loadfile("ProfitAndLoss/Theme.lua"))("ProfitAndLoss", ns)
 assert(loadfile("ProfitAndLoss/Display.lua"))("ProfitAndLoss", ns)
 assert(loadfile("ProfitAndLoss/History.lua"))("ProfitAndLoss", ns)
+assert(loadfile("ProfitAndLoss/Settings.lua"))("ProfitAndLoss", ns)
+assert(loadfile("ProfitAndLoss/Minimap.lua"))("ProfitAndLoss", ns)
 local L, D = ns.Ledger, ns.Display
 local checks = 0
 local function equal(actual, expected, context)
@@ -39,7 +41,7 @@ equal(plain(D.CompactMoney(-12340000, true)), "~-1.2kg", "compact loss retains s
 equal(plain(D.CompactMoney(99, true)), "+99c", "small amounts keep exact copper")
 local layoutWidth, layoutHeight, layoutScale = D.Layout(false, 200, 1920, 1080, 1, 1)
 equal(layoutWidth, 280, "readable base width")
-equal(layoutHeight, 224, "session layout reserves space for larger text")
+equal(layoutHeight, 206, "session layout reserves space for larger text")
 equal(layoutScale, 1, "default scale")
 layoutWidth, layoutHeight, layoutScale = D.Layout(true, 390, 3000, 1687.5, 0.64, 1)
 equal(layoutWidth, 390, "long totals widen the layout")
@@ -101,6 +103,24 @@ history = H.Roll({ ["2026-12-26"] = { income = -10, spent = math.huge },
     ["2026-12-25"] = "broken" }, serverDate)
 equal(H.Total(history), 0, "invalid saved history repaired")
 
+-- CSV retains exact copper precision, correction provenance, and all seven days.
+history, days = H.Roll({}, serverDate)
+history["2026-12-26"] = { income = 12345, spent = 20000, openingNet = 40000 }
+history["2026-12-25"] = { income = 0, spent = 1 }
+local csv, filename = H.Export(history, days)
+equal(filename, "ProfitAndLoss-2026-12-20-to-2026-12-26.csv", "export filename covers the seven dates")
+equal(csv:find("2026%-12%-26,1%.2345,2%.0000,4%.0000,3%.2345\r\n") ~= nil, true, "export preserves repaired net and precision")
+equal(csv:find("2026%-12%-25,0%.0000,0%.0001,0%.0000,%-0%.0001\r\n") ~= nil, true, "export preserves a one-copper loss")
+equal(csv:find("TOTAL,1%.2345,2%.0001,4%.0000,3%.2344\r\n") ~= nil, true, "export includes correct grand total")
+local _, exportLines = csv:gsub("\r\n", "")
+equal(exportLines, 9, "CSV has header, seven dates, and total")
+equal(history["2026-12-26"].income, 12345, "export does not modify stored income")
+equal(history["2026-12-26"].spent, 20000, "export does not modify stored spending")
+local roundX, roundY = ns.MinimapButton.Offset(45, 140, 140, false)
+local squareX, squareY = ns.MinimapButton.Offset(45, 140, 140, true)
+equal(math.abs(roundX * roundX + roundY * roundY - 79 * 79) < 0.001, true, "minimap button follows a round edge")
+equal(math.abs(squareX - 79) < 0.001 and math.abs(squareY - 79) < 0.001, true, "minimap button follows square corners")
+
 -- Exercise the actual addon event handlers and user actions with a small UI double.
 local widgets, money, popup = {}, 50000
 local walletReads = 0
@@ -122,13 +142,31 @@ end
 for _, method in ipairs({ "SetSize", "SetFrameStrata", "SetClampedToScreen", "SetMovable", "EnableMouse",
     "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor", "SetHeight", "RegisterForDrag",
     "StartMoving", "StopMovingOrSizing", "SetTextColor", "SetColorTexture", "SetNormalFontObject",
-    "SetHighlightFontObject", "SetWidth", "SetJustifyH", "SetWordWrap" }) do
+    "SetHighlightFontObject", "SetWidth", "SetJustifyH", "SetWordWrap", "SetFrameLevel", "RegisterForClicks",
+    "SetTexture", "SetTexCoord", "SetMultiLine", "SetAutoFocus", "SetMaxLetters", "SetCursorPosition" }) do
     Widget[method] = function() end
 end
 function Widget:SetPoint(...) self.point = { ... } end
 function Widget:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0 end
 function Widget:ClearAllPoints() self.point = nil end
 function Widget:SetText(value) self.text = value end
+function Widget:GetText() return self.text or "" end
+function Widget:SetFocus() self.focused = true end
+function Widget:ClearFocus() self.focused = false end
+function Widget:HighlightText() self.highlighted = true end
+function Widget:SetWidth(value) self.width = value end
+function Widget:SetHeight(value) self.height = value end
+function Widget:SetScrollChild(child) self.scrollChild = child end
+function Widget:SetVerticalScroll(value) self.verticalScroll = value end
+function Widget:GetFrameLevel() return 1 end
+function Widget:GetCenter() return 1800, 980 end
+function Widget:HookScript(name, fn)
+    local previous = self.scripts[name]
+    self.scripts[name] = function(...)
+        if previous then previous(...) end
+        fn(...)
+    end
+end
 function Widget:SetFont(_, size) self.fontSize = size end
 function Widget:SetFontString(label) self.fontString = label end
 function Widget:SetSize(width, height) self.width, self.height = width, height end
@@ -146,7 +184,10 @@ function Widget:Show()
     self.shown = true
     if self.scripts.OnShow then self.scripts.OnShow(self) end
 end
-function Widget:Hide() self.shown = false end
+function Widget:Hide()
+    self.shown = false
+    if self.scripts.OnHide then self.scripts.OnHide(self) end
+end
 function Widget:IsShown() return self.shown end
 function Widget:SetShown(value) if value then self:Show() else self:Hide() end end
 CreateFrame = function(_, name) return widget(name) end
@@ -158,6 +199,12 @@ end
 strtrim = function(value) return value:match("^%s*(.-)%s*$") end
 STANDARD_TEXT_FONT, CANCEL = "font.ttf", "Cancel"
 StaticPopupDialogs, SlashCmdList, UIParent = {}, {}, widget()
+UISpecialFrames = {}
+Minimap = widget("Minimap")
+Minimap:SetSize(140, 140)
+local minimapShape, cursorX, cursorY = "ROUND", 1900, 980
+GetMinimapShape = function() return minimapShape end
+GetCursorPosition = function() return cursorX, cursorY end
 UIParent:SetSize(1920, 1080)
 UIParent:SetScale(1)
 DEFAULT_CHAT_FRAME = { AddMessage = function() end }
@@ -459,4 +506,66 @@ SlashCmdList.PROFITANDLOSS("scale 1")
 fire(handler, "DISPLAY_SIZE_CHANGED")
 equal(ProfitAndLossWindow.width > 280, true, "actual panel widens for long totals")
 equal(ProfitAndLossWindow.net.text:sub(1, 1) ~= "~", true, "full precision returns with available space")
+
+-- Minimap/settings/export controls are independent of tracker size and history.
+equal(ProfitAndLossMinimapButton:IsShown(), true, "minimap launcher is visible by default")
+equal(ProfitAndLossMinimapButton.scripts.OnUpdate, nil, "no minimap per-frame work while idle")
+ProfitAndLossMinimapButton.scripts.OnClick(ProfitAndLossMinimapButton)
+equal(ProfitAndLossSettingsWindow:IsShown(), true, "minimap click opens settings")
+equal(ProfitAndLossSettingsWindow.scaleField:GetText(), "1", "settings show the current scale")
+ProfitAndLossSettingsWindow.scaleField:SetText("0.5")
+ProfitAndLossSettingsWindow.scaleField.scripts.OnEnterPressed()
+equal(ProfitAndLossDB.scale, 0.5, "settings apply scale")
+ProfitAndLossSettingsWindow.scaleField:SetText("0")
+ProfitAndLossSettingsWindow.scaleField.scripts.OnEnterPressed()
+equal(ProfitAndLossDB.scale, 0.5, "settings reject invalid scale")
+SlashCmdList.PROFITANDLOSS("scale 0.75")
+equal(ProfitAndLossSettingsWindow.scaleField:GetText(), "0.75", "slash and settings values stay in sync")
+local preservedHistory, preservedSession = H.Total(ProfitAndLossDB.history), L.Net(ProfitAndLossDB.session)
+local settings = ProfitAndLossSettingsWindow
+settings.toggles.visible.scripts.OnClick(settings.toggles.visible)
+equal(ProfitAndLossWindow:IsShown(), false, "settings can hide the tracker")
+settings.toggles.locked.scripts.OnClick(settings.toggles.locked)
+equal(ProfitAndLossDB.locked, true, "settings persist tracker lock")
+settings.toggles.minimapVisible.scripts.OnClick(settings.toggles.minimapVisible)
+equal(ProfitAndLossMinimapButton:IsShown(), false, "settings can hide minimap launcher")
+settings.exportButton.scripts.OnClick()
+equal(ProfitAndLossExportWindow:IsShown(), true, "export button opens CSV dialog")
+equal(ProfitAndLossExportWindow.edit.highlighted, true, "CSV is selected for copying")
+equal(ProfitAndLossExportWindow.csv:match("^date,income_gold,spent_gold,restored_net_gold,net_gold") ~= nil, true, "UI exports real CSV")
+local actualCSV = ProfitAndLossExportWindow.csv
+ProfitAndLossExportWindow.edit:SetText("changed")
+ProfitAndLossExportWindow.edit.scripts.OnTextChanged(ProfitAndLossExportWindow.edit, true)
+equal(ProfitAndLossExportWindow.edit:GetText(), actualCSV, "copy field cannot edit history data")
+equal(H.Total(ProfitAndLossDB.history), preservedHistory, "settings and export preserve history")
+equal(L.Net(ProfitAndLossDB.session), preservedSession, "settings and export preserve session")
+-- Clicking and dragging must remain separate; the orbit is saved across reload.
+settings.toggles.minimapVisible.scripts.OnClick(settings.toggles.minimapVisible)
+ProfitAndLossSettingsWindow:Hide()
+ProfitAndLossMinimapButton.scripts.OnMouseDown(ProfitAndLossMinimapButton)
+ProfitAndLossMinimapButton.scripts.OnDragStart(ProfitAndLossMinimapButton)
+ProfitAndLossMinimapButton.scripts.OnUpdate()
+equal(ProfitAndLossDB.minimapAngle, 0, "minimap drag stores angle")
+ProfitAndLossMinimapButton.scripts.OnDragStop(ProfitAndLossMinimapButton)
+equal(ProfitAndLossMinimapButton.scripts.OnUpdate, nil, "minimap drag stops per-frame work")
+ProfitAndLossMinimapButton.scripts.OnClick(ProfitAndLossMinimapButton)
+equal(ProfitAndLossSettingsWindow:IsShown(), false, "drag release does not accidentally open settings")
+minimapShape = "SQUARE"
+Minimap.scripts.OnSizeChanged(Minimap)
+equal(ProfitAndLossMinimapButton.point[4], 79, "square minimap position refreshes")
+ns.Controls.SetMinimapVisible(false)
+fire(handler, "PLAYER_LOGOUT")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(ProfitAndLossDB.minimapAngle, 0, "minimap position survives login")
+equal(ProfitAndLossMinimapButton:IsShown(), false, "minimap visibility survives login")
+equal(ProfitAndLossDB.scale, 0.75, "settings scale survives login")
+equal(ProfitAndLossWindow:IsShown(), false, "settings tracker visibility survives login")
+equal(ProfitAndLossDB.locked, true, "settings lock survives login")
+SlashCmdList.PROFITANDLOSS("settings")
+equal(ProfitAndLossSettingsWindow:IsShown(), true, "settings remain reachable with hidden launcher")
+ns.Controls.SetMinimapVisible(true)
+SlashCmdList.PROFITANDLOSS("export")
+equal(ProfitAndLossExportWindow:IsShown(), true, "direct export command works")
 print(string.format("Passed %d checks (ledger, formatting, and addon lifecycle).", checks))

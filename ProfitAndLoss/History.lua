@@ -45,3 +45,27 @@ function History.Total(history)
     for _, entry in pairs(history) do total = total + ns.Ledger.Net(entry) end
     return total
 end
+
+local function goldDecimal(copper)
+    local value = math.floor(math.abs(copper))
+    return (copper < 0 and "-" or "") .. string.format("%.0f", math.floor(value / 10000))
+        .. "." .. string.format("%04d", value % 10000)
+end
+
+-- Export a snapshot without changing any stored record. Include restored net
+-- separately so old repaired totals never masquerade as observed income.
+function History.Export(history, days)
+    local lines = { "date,income_gold,spent_gold,restored_net_gold,net_gold" }
+    local income, spent, restored = 0, 0, 0
+    for _, day in ipairs(days) do
+        local entry = history[day.key]
+        local opening = ns.Ledger.OpeningNet(entry)
+        lines[#lines + 1] = table.concat({ day.key, goldDecimal(entry.income), goldDecimal(entry.spent),
+            goldDecimal(opening), goldDecimal(ns.Ledger.Net(entry)) }, ",")
+        income, spent, restored = income + entry.income, spent + entry.spent, restored + opening
+    end
+    lines[#lines + 1] = table.concat({ "TOTAL", goldDecimal(income), goldDecimal(spent),
+        goldDecimal(restored), goldDecimal(restored + income - spent) }, ",")
+    local filename = "ProfitAndLoss-" .. days[#days].key .. "-to-" .. days[1].key .. ".csv"
+    return table.concat(lines, "\r\n") .. "\r\n", filename
+end

@@ -6,6 +6,10 @@ local worldReady = false
 local events = CreateFrame("Frame")
 local green, red, neutral = Theme.gain, Theme.loss, Theme.text
 
+local function refreshSettings()
+    ns.Settings.Refresh()
+end
+
 local function say(message)
     DEFAULT_CHAT_FRAME:AddMessage(Theme.accentColor .. "Profit & Loss:|r " .. message)
 end
@@ -176,18 +180,6 @@ local function buildWindow()
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() if not db.locked then frame:StartMoving() end end)
     header:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); savePosition() end)
-    header:SetScript("OnEnter", function(self)
-        tooltip(self, "Gold tracking", {
-            "Tracks changes to your carried gold, including trades, mail and bank transfers.",
-            "Unsold items are not valued. Changes combined by the client count as one net movement.",
-            "Login and /reload keep this session. Reset starts a new one.",
-            "Size: /pnl scale 1 for 100%, or /pnl scale 0.75 for default.",
-            session.openingNet ~= nil and ("Restored net: " .. Display.Money(session.openingNet, true)
-                .. ". In / Out show changes since recovery.") or "In / Out show the session's recorded gold changes.",
-            db.locked and "Position locked. /pnl unlock to move." or "Drag this header to move. /pnl lock to lock.",
-        })
-    end)
-    header:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local title = text(header, 14, unpack(Theme.text))
     title:SetPoint("LEFT", 9, 1)
     title:SetText("Profit & Loss")
@@ -197,11 +189,10 @@ local function buildWindow()
     close:SetPoint("TOPRIGHT", -2, -2)
     panel(close, Theme.header)
     local closeLabel = buttonText(close, "x", 14)
-    close:SetScript("OnClick", function() db.hidden = true; frame:Hide() end)
+    close:SetScript("OnClick", function() db.hidden = true; frame:Hide(); refreshSettings() end)
     close:SetScript("OnEnter", function(self)
         closeLabel:SetTextColor(unpack(Theme.text))
         self:SetBackdropBorderColor(unpack(Theme.accent))
-        tooltip(self, "Hide window", { "Tracking continues. Type /pnl to show again." })
     end)
     close:SetScript("OnLeave", function(self)
         closeLabel:SetTextColor(unpack(Theme.muted))
@@ -234,13 +225,6 @@ local function buildWindow()
         button:SetScript("OnEnter", function(self)
             self:SetBackdropColor(unpack(Theme.hover))
             self.label:SetTextColor(unpack(Theme.text))
-            if tabName == "history" then
-                tooltip(self, "Last 7 days", {
-                    "Today and the previous six calendar days, using realm time.",
-                    "Hover a day for income and spending. Session resets keep history.",
-                    "History starts when this version is installed; earlier days show 0c.",
-                })
-            end
         end)
         button:SetScript("OnLeave", function(self)
             local selected = frame.activeTab == tabName
@@ -256,21 +240,25 @@ local function buildWindow()
     sessionView:SetPoint("BOTTOMRIGHT")
     frame.sessionView = sessionView
     local netPanel = CreateFrame("Frame", nil, sessionView, "BackdropTemplate")
-    netPanel:SetHeight(66)
+    netPanel:SetHeight(48)
     netPanel:SetPoint("TOPLEFT", 8, -4)
     netPanel:SetPoint("TOPRIGHT", -8, -4)
     panel(netPanel, Theme.inset)
-    local caption = text(netPanel, 13, unpack(Theme.dim))
-    caption:SetPoint("TOPLEFT", 8, -8)
-    caption:SetText("SESSION NET")
     frame.net = text(netPanel, 24, unpack(neutral))
-    frame.net:SetPoint("TOPLEFT", 8, -29)
+    frame.net:SetPoint("TOPLEFT", 8, -11)
     netPanel:EnableMouse(true)
     netPanel:SetScript("OnEnter", function(self)
-        tooltip(self, "Session net", {
-            Display.Money(Ledger.Net(session), true),
+        local net = Display.Money(Ledger.Net(session), true)
+        if frame.net:GetText() == net and frame.income:GetText() == Display.Money(session.income)
+            and frame.spent:GetText() == Display.Money(session.spent) and session.openingNet == nil then return end
+        local lines = {
             "In: " .. Display.Money(session.income), "Out: " .. Display.Money(session.spent),
-        })
+        }
+        if session.openingNet ~= nil then
+            lines[#lines + 1] = "Restored net: " .. Display.Money(session.openingNet, true)
+            lines[#lines + 1] = "In / Out since correction."
+        end
+        tooltip(self, net, lines)
     end)
     netPanel:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local function row(label, y, tint)
@@ -281,8 +269,8 @@ local function buildWindow()
         value:SetPoint("TOPRIGHT", -14, y)
         return value
     end
-    frame.income = row("In", -78, green)
-    frame.spent = row("Out", -102, red)
+    frame.income = row("In", -60, green)
+    frame.spent = row("Out", -84, red)
     local resetButton = CreateFrame("Button", nil, sessionView, "BackdropTemplate")
     resetButton:SetSize(90, 26)
     resetButton:SetPoint("BOTTOM", 0, 7)
@@ -293,7 +281,6 @@ local function buildWindow()
         self:SetBackdropColor(unpack(Theme.hover))
         self:SetBackdropBorderColor(unpack(Theme.accent))
         resetLabel:SetTextColor(unpack(Theme.text))
-        tooltip(self, "New session", { "Clear session totals. Your daily history is kept." })
     end)
     resetButton:SetScript("OnLeave", function(self)
         self:SetBackdropColor(unpack(Theme.button))
@@ -306,17 +293,11 @@ local function buildWindow()
     historyView:SetPoint("TOPLEFT", 0, -70)
     historyView:SetPoint("BOTTOMRIGHT")
     frame.historyView, frame.historyRows = historyView, {}
-    local dayHeading = text(historyView, 13, unpack(Theme.dim))
-    dayHeading:SetPoint("TOPLEFT", 14, -6)
-    dayHeading:SetText("DAY")
-    local netHeading = text(historyView, 13, unpack(Theme.dim))
-    netHeading:SetPoint("TOPRIGHT", -14, -6)
-    netHeading:SetText("NET")
     for i = 1, 7 do
         local dayRow = CreateFrame("Frame", nil, historyView)
         dayRow:SetHeight(26)
-        dayRow:SetPoint("TOPLEFT", 14, -28 - (i - 1) * 26)
-        dayRow:SetPoint("TOPRIGHT", -14, -28 - (i - 1) * 26)
+        dayRow:SetPoint("TOPLEFT", 14, -6 - (i - 1) * 26)
+        dayRow:SetPoint("TOPRIGHT", -14, -6 - (i - 1) * 26)
         dayRow:EnableMouse(true)
         local highlight = dayRow:CreateTexture(nil, "BACKGROUND")
         highlight:SetColorTexture(unpack(Theme.hover))
@@ -335,13 +316,14 @@ local function buildWindow()
             local lines = {
                 (entry.openingNet ~= nil and "In since recovery: " or "In: ") .. Display.Money(entry.income),
                 (entry.openingNet ~= nil and "Out since recovery: " or "Out: ") .. Display.Money(entry.spent),
-                "Net: " .. Display.Money(Ledger.Net(entry), true),
             }
+            local exactNet = Display.Money(Ledger.Net(entry), true)
+            if self.net:GetText() ~= exactNet then lines[#lines + 1] = "Net: " .. exactNet end
             if entry.openingNet ~= nil then
                 lines[#lines + 1] = "Restored net: " .. Display.Money(entry.openingNet, true)
                 lines[#lines + 1] = "Earlier income/spending is unavailable."
             end
-            tooltip(self, self.day.key .. " (realm time)", lines)
+            tooltip(self, self.day.key, lines)
         end)
         dayRow:SetScript("OnLeave", function() highlight:Hide(); GameTooltip:Hide() end)
         frame.historyRows[i] = dayRow
@@ -349,15 +331,16 @@ local function buildWindow()
     local historyDivider = historyView:CreateTexture(nil, "ARTWORK")
     historyDivider:SetColorTexture(unpack(Theme.separator))
     historyDivider:SetHeight(1)
-    historyDivider:SetPoint("TOPLEFT", 14, -218)
-    historyDivider:SetPoint("TOPRIGHT", -14, -218)
+    historyDivider:SetPoint("TOPLEFT", 14, -196)
+    historyDivider:SetPoint("TOPRIGHT", -14, -196)
     local summary = CreateFrame("Frame", nil, historyView)
-    summary:SetPoint("TOPLEFT", 14, -228)
-    summary:SetPoint("TOPRIGHT", -14, -228)
+    summary:SetPoint("TOPLEFT", 14, -206)
+    summary:SetPoint("TOPRIGHT", -14, -206)
     summary:SetHeight(28)
     summary:EnableMouse(true)
     summary:SetScript("OnEnter", function(self)
-        tooltip(self, "Exact 7-day net", { Display.Money(History.Total(db.history), true) })
+        local exact = Display.Money(History.Total(db.history), true)
+        if frame.historyTotal:GetText() ~= exact then tooltip(self, exact, {}) end
     end)
     summary:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local totalHeading = text(summary, 14, unpack(Theme.text))
@@ -373,10 +356,47 @@ local function buildWindow()
 end
 
 StaticPopupDialogs["PROFITANDLOSS_RESET"] = {
-    text = "Start a new Profit & Loss session? Session totals will be cleared. Daily history is kept.",
+    text = "Reset this session?",
     button1 = "Reset", button2 = CANCEL,
     OnAccept = function() if session then reset() end end,
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+}
+
+-- A small UI-only interface: settings and export never receive mutable history.
+ns.Controls = {
+    GetOptions = function()
+        return { scale = db.scale, visible = not db.hidden, locked = not not db.locked,
+            minimapVisible = not db.minimapHidden, minimapAngle = db.minimapAngle }
+    end,
+    SetScale = function(value)
+        if type(value) ~= "number" or not (value >= Theme.minScale and value <= Theme.maxScale) then
+            say("/pnl scale 0.5 for 50%, /pnl scale 0.75 for default. Range: " .. Theme.minScale .. " to " .. Theme.maxScale .. ".")
+            return false
+        end
+        db.scale = value
+        update()
+        refreshSettings()
+        return true
+    end,
+    SetVisible = function(visible)
+        db.hidden = not visible
+        window:SetShown(visible)
+        refreshSettings()
+    end,
+    SetLocked = function(locked)
+        db.locked = not not locked
+        refreshSettings()
+    end,
+    SetMinimapVisible = function(visible)
+        db.minimapHidden = not visible
+        ns.MinimapButton.Refresh()
+        refreshSettings()
+    end,
+    SetMinimapAngle = function(angle) db.minimapAngle = angle end,
+    ExportHistory = function()
+        if rollHistory() then update() end
+        return History.Export(db.history, historyDays)
+    end,
 }
 
 SLASH_PROFITANDLOSS1 = "/pnl"
@@ -386,32 +406,28 @@ SlashCmdList.PROFITANDLOSS = function(message)
     local command = strtrim(message):lower()
     if command == "reset" then
         StaticPopup_Show("PROFITANDLOSS_RESET")
+    elseif command == "settings" or command == "options" then
+        ns.Settings.Toggle()
+    elseif command == "export" then
+        ns.Settings.Export()
     elseif command == "scale" or command:match("^scale%s") then
         local value = tonumber(command:match("^scale%s+(.+)$"))
-        if value and value >= Theme.minScale and value <= Theme.maxScale then
-            db.scale = value
-            update()
-        else
-            say("/pnl scale 0.5 for 50%, /pnl scale 0.75 for default. Range: " .. Theme.minScale .. " to " .. Theme.maxScale .. ".")
-        end
+        ns.Controls.SetScale(value)
     elseif command == "history" or command == "session" then
         selectTab(command)
-        db.hidden = false
-        window:Show()
+        ns.Controls.SetVisible(true)
     elseif command == "lock" or command == "unlock" then
-        db.locked = command == "lock"
+        ns.Controls.SetLocked(command == "lock")
         say(db.locked and "Position locked." or "Drag the header to move.")
     elseif command == "center" then
         window:ClearAllPoints()
         window:SetPoint("CENTER")
         savePosition()
-        db.hidden = false
-        window:Show()
+        ns.Controls.SetVisible(true)
     elseif command == "" or command == "show" or command == "hide" then
-        db.hidden = command == "hide" or (command == "" and window:IsShown())
-        window:SetShown(not db.hidden)
+        ns.Controls.SetVisible(not (command == "hide" or (command == "" and window:IsShown())))
     else
-        say("/pnl [show | hide | session | history | reset | lock | unlock | center | scale <size>]")
+        say("/pnl [settings | export | show | hide | session | history | reset | lock | unlock | center | scale <size>]")
     end
 end
 
@@ -421,6 +437,8 @@ events:SetScript("OnEvent", function(self, event, ...)
         if type(ProfitAndLossDB) ~= "table" then ProfitAndLossDB = {} end
         db = ProfitAndLossDB
         if type(db.scale) ~= "number" or not (db.scale >= Theme.minScale and db.scale <= Theme.maxScale) then db.scale = Theme.defaultScale end
+        if type(db.minimapAngle) ~= "number" or not (math.abs(db.minimapAngle) < math.huge) then db.minimapAngle = 225 end
+        db.minimapAngle = db.minimapAngle % 360
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not db then return end
@@ -437,10 +455,14 @@ events:SetScript("OnEvent", function(self, event, ...)
         db.session = Ledger.Snapshot(session)
         buildWindow()
         update()
+        ns.Settings.Initialize(ns.Controls)
+        ns.MinimapButton.Initialize(ns.Controls)
         -- One small check per minute also expires dates while idle or hidden.
         dayTicker = C_Timer.NewTicker(60, function() if rollHistory() then update() end end)
     elseif (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") and window then
         update()
+        ns.Settings.Layout()
+        ns.MinimapButton.Refresh()
     elseif event == "PLAYER_MONEY" and session and worldReady then
         recordMoney()
         update()
