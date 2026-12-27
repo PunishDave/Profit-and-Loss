@@ -181,7 +181,7 @@ local function buildWindow()
             "Tracks changes to your carried gold, including trades, mail and bank transfers.",
             "Unsold items are not valued. Changes combined by the client count as one net movement.",
             "Login and /reload keep this session. Reset starts a new one.",
-            "Size: /pnl scale 1.25 for 125%, or /pnl scale 1 for default.",
+            "Size: /pnl scale 1 for 100%, or /pnl scale 0.75 for default.",
             session.openingNet ~= nil and ("Restored net: " .. Display.Money(session.openingNet, true)
                 .. ". In / Out show changes since recovery.") or "In / Out show the session's recorded gold changes.",
             db.locked and "Position locked. /pnl unlock to move." or "Drag this header to move. /pnl lock to lock.",
@@ -388,11 +388,11 @@ SlashCmdList.PROFITANDLOSS = function(message)
         StaticPopup_Show("PROFITANDLOSS_RESET")
     elseif command == "scale" or command:match("^scale%s") then
         local value = tonumber(command:match("^scale%s+(.+)$"))
-        if value and value >= 0.75 and value <= 2 then
+        if value and value >= Theme.minScale and value <= Theme.maxScale then
             db.scale = value
             update()
         else
-            say("/pnl scale 1.25 for 125%, /pnl scale 1 for default. Range: 0.75 to 2.")
+            say("/pnl scale 0.5 for 50%, /pnl scale 0.75 for default. Range: " .. Theme.minScale .. " to " .. Theme.maxScale .. ".")
         end
     elseif command == "history" or command == "session" then
         selectTab(command)
@@ -420,7 +420,7 @@ events:SetScript("OnEvent", function(self, event, ...)
         if ... ~= addonName then return end
         if type(ProfitAndLossDB) ~= "table" then ProfitAndLossDB = {} end
         db = ProfitAndLossDB
-        if type(db.scale) ~= "number" or not (db.scale >= 0.75 and db.scale <= 2) then db.scale = 1 end
+        if type(db.scale) ~= "number" or not (db.scale >= Theme.minScale and db.scale <= Theme.maxScale) then db.scale = Theme.defaultScale end
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not db then return end
