@@ -34,6 +34,21 @@ equal(plain(D.Money(0, true)), "0c")
 equal(plain(D.Money(12345, true)), "+1g 23s 45c")
 equal(plain(D.Money(-99, true)), "-99c")
 equal(plain(D.Money(10000000000)), "1000000g 0s 0c")
+equal(plain(D.CompactMoney(12340000, true)), "~+1.2kg", "compact amounts are marked approximate")
+equal(plain(D.CompactMoney(-12340000, true)), "~-1.2kg", "compact loss retains sign")
+equal(plain(D.CompactMoney(99, true)), "+99c", "small amounts keep exact copper")
+local layoutWidth, layoutHeight, layoutScale = D.Layout(false, 200, 1920, 1080, 1, 1)
+equal(layoutWidth, 280, "readable base width")
+equal(layoutHeight, 224, "session layout reserves space for larger text")
+equal(layoutScale, 1, "default scale")
+layoutWidth, layoutHeight, layoutScale = D.Layout(true, 390, 3000, 1687.5, 0.64, 1)
+equal(layoutWidth, 390, "long totals widen the layout")
+equal(math.floor(layoutScale * 0.64 * 100 + 0.5), 100, "global UI scale cannot make default text tiny")
+layoutWidth, layoutHeight, layoutScale = D.Layout(true, 1000, 320, 480, 1, 2)
+equal(layoutWidth * layoutScale <= 304.001, true, "layout fits a narrow screen")
+equal(layoutHeight * layoutScale <= 464.001, true, "layout fits a short screen")
+layoutWidth, layoutHeight, layoutScale = D.Layout(true, 1000, 0, 0, 0, 1)
+equal(layoutScale > 0 and layoutScale < math.huge, true, "display transitions cannot produce an invalid scale")
 
 -- The calendar double uses civil dates, independent of the test machine's date.
 local serverDate = { year = 2026, month = 12, monthDay = 26, hour = 12, minute = 0 }
@@ -116,6 +131,11 @@ function Widget:ClearAllPoints() self.point = nil end
 function Widget:SetText(value) self.text = value end
 function Widget:SetFont(_, size) self.fontSize = size end
 function Widget:SetFontString(label) self.fontString = label end
+function Widget:SetSize(width, height) self.width, self.height = width, height end
+function Widget:SetScale(scale) self.scale = scale end
+function Widget:GetWidth() return self.width or 0 end
+function Widget:GetHeight() return self.height or 0 end
+function Widget:GetEffectiveScale() return self.scale or 1 end
 function Widget:GetStringWidth() return #plain(self.text or "") * self.fontSize * 0.5 end
 function Widget:CreateFontString() return widget() end
 function Widget:CreateTexture() return widget() end
@@ -137,7 +157,9 @@ GetMoney = function()
 end
 strtrim = function(value) return value:match("^%s*(.-)%s*$") end
 STANDARD_TEXT_FONT, CANCEL = "font.ttf", "Cancel"
-StaticPopupDialogs, SlashCmdList, UIParent = {}, {}, {}
+StaticPopupDialogs, SlashCmdList, UIParent = {}, {}, widget()
+UIParent:SetSize(1920, 1080)
+UIParent:SetScale(1)
 DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 StaticPopup_Show = function(key) popup = key end
 GameTooltip = { SetOwner = function() end, SetText = function() end, AddLine = function() end,
@@ -369,7 +391,7 @@ equal(ProfitAndLossDB.session.income, 0, "reset clears session income")
 equal(ProfitAndLossDB.session.spent, 0, "reset clears session spending")
 equal(ProfitAndLossDB.session.lastMoney, money, "reset keeps observed wallet baseline")
 equal(walletReads, readsBeforeReset, "reset does not sample gold or record a history movement")
-for _, command in ipairs({ "session", "history", "hide", "show", "lock", "unlock", "center", "recover 0", "clearhistory" }) do
+for _, command in ipairs({ "session", "history", "hide", "show", "lock", "unlock", "center", "scale 1.25", "scale 1", "recover 0", "clearhistory" }) do
     SlashCmdList.PROFITANDLOSS(command)
 end
 for key, before in pairs(historyBefore) do
@@ -393,4 +415,48 @@ equal(H.Total(ProfitAndLossDB.history), totalBefore + 10000, "reset does not pol
 fire(handler, "PLAYER_MONEY")
 equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), 60000, "pending real money event remains accounted for")
 equal(L.Net(ProfitAndLossDB.session), 5000, "pending event counts from last observed baseline")
+
+-- Readability and viewport changes must not touch accounting or use tiny fonts.
+local historyBeforeScale = H.Total(ProfitAndLossDB.history)
+local sessionBeforeScale = L.Net(ProfitAndLossDB.session)
+SlashCmdList.PROFITANDLOSS("scale 1.25")
+equal(ProfitAndLossDB.scale, 1.25, "size preference is saved")
+equal(ProfitAndLossWindow.scale, 1.25, "size preference affects the whole window")
+SlashCmdList.PROFITANDLOSS("scale nan")
+SlashCmdList.PROFITANDLOSS("scale -1")
+equal(ProfitAndLossDB.scale, 1.25, "invalid scale cannot damage the layout")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", false, true)
+equal(ProfitAndLossWindow.scale, 1.25, "size preference survives reload")
+SlashCmdList.PROFITANDLOSS("scale 1")
+UIParent:SetSize(3000, 1687.5)
+UIParent:SetScale(0.64)
+fire(handler, "UI_SCALE_CHANGED")
+equal(math.floor(ProfitAndLossWindow.scale * 0.64 * 100 + 0.5), 100, "UI scale changes retain readable effective size")
+equal(ProfitAndLossWindow.net.fontSize, 24, "net font never shrinks to fit")
+equal(ProfitAndLossWindow.income.fontSize, 14, "income stays readable")
+SlashCmdList.PROFITANDLOSS("history")
+equal(ProfitAndLossWindow.historyRows[1].net.fontSize, 14, "daily totals stay readable")
+equal(ProfitAndLossWindow.historyTotal.fontSize, 16, "weekly total stays readable")
+UIParent:SetSize(320, 480)
+UIParent:SetScale(1)
+SlashCmdList.PROFITANDLOSS("scale 2")
+fire(handler, "DISPLAY_SIZE_CHANGED")
+equal(ProfitAndLossWindow.width * ProfitAndLossWindow.scale <= 304.001, true, "actual window stays within narrow viewport")
+equal(ProfitAndLossWindow.height * ProfitAndLossWindow.scale <= 464.001, true, "actual window stays within short viewport")
+equal(H.Total(ProfitAndLossDB.history), historyBeforeScale, "responsive changes preserve history")
+equal(L.Net(ProfitAndLossDB.session), sessionBeforeScale, "responsive changes preserve session")
+-- The actual amount label abbreviates only when necessary, without reducing
+-- its font, and returns to full precision when more screen space is available.
+money = 1000000000000000000
+fire(handler, "PLAYER_MONEY")
+SlashCmdList.PROFITANDLOSS("session")
+equal(ProfitAndLossWindow.net.text:sub(1, 1), "~", "narrow viewport uses explicit approximate amount")
+equal(ProfitAndLossWindow.net.fontSize, 24, "large narrow-screen totals do not become tiny")
+UIParent:SetSize(1920, 1080)
+SlashCmdList.PROFITANDLOSS("scale 1")
+fire(handler, "DISPLAY_SIZE_CHANGED")
+equal(ProfitAndLossWindow.width > 280, true, "actual panel widens for long totals")
+equal(ProfitAndLossWindow.net.text:sub(1, 1) ~= "~", true, "full precision returns with available space")
 print(string.format("Passed %d checks (ledger, formatting, and addon lifecycle).", checks))

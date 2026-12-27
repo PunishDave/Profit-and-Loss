@@ -1,61 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="662" viewBox="0 0 1040 662">
-<rect width="1040" height="662" fill="#0e0e0e"/>
-<g font-family="Arial Narrow, Liberation Sans Narrow, Arial, sans-serif">
-<text x="32" y="36" font-size="11" fill="#888888" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">PROFIT &amp; LOSS  /  DARK UI</text>
-<text x="32" y="68" font-size="22" fill="#e6e6e6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">Flat panels. Quiet details.</text>
-<g transform="translate(32 100) scale(2)">
-<rect x="0.5" y="0.5" width="235" height="175" fill="#1a1a1a" stroke="#000" stroke-width="1"/>
-<rect x="1" y="1" width="234" height="25" fill="#111"/>
-<text x="10" y="18" font-size="11" fill="#e6e6e6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">Profit &amp; Loss</text>
-<rect x="212" y="2" width="22" height="22" fill="#111" stroke="#000" stroke-width="1"/>
-<text x="223" y="17" font-size="11" fill="#a6a6a6" text-anchor="middle" stroke="#000" stroke-width=".5" paint-order="stroke">x</text>
-<rect x="8" y="32" width="108" height="20" fill="#292929" stroke="#000" stroke-width="1"/>
-<text x="62" y="46" font-size="11" fill="#e6e6e6" text-anchor="middle" stroke="#000" stroke-width=".5" paint-order="stroke">Session</text>
-<path d="M9 51h106" stroke="#1785d1" stroke-width="1"/>
-<rect x="120" y="32" width="108" height="20" fill="#0e0e0e" stroke="#000" stroke-width="1"/>
-<text x="174" y="46" font-size="11" fill="#a6a6a6" text-anchor="middle" stroke="#000" stroke-width=".5" paint-order="stroke">History</text>
-<rect x="8" y="58" width="220" height="50" fill="#0e0e0e" stroke="#000" stroke-width="1"/>
-<text x="16" y="72" font-size="10" fill="#7a7a7a" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">SESSION NET</text>
-<text x="16" y="100" font-size="20" fill="#61d161" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">+12<tspan fill="#858585">g</tspan> 48<tspan fill="#858585">s</tspan> 30<tspan fill="#858585">c</tspan></text>
-<text x="14" y="126" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">In</text>
-<text x="222" y="126" font-size="11" fill="#61d161" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">15<tspan fill="#858585">g</tspan> 62<tspan fill="#858585">s</tspan> 80<tspan fill="#858585">c</tspan></text>
-<text x="14" y="145" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">Out</text>
-<text x="222" y="145" font-size="11" fill="#eb5252" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">3<tspan fill="#858585">g</tspan> 14<tspan fill="#858585">s</tspan> 50<tspan fill="#858585">c</tspan></text>
-<rect x="80" y="151" width="76" height="20" fill="#242424" stroke="#000" stroke-width="1"/>
-<text x="118" y="165" font-size="11" fill="#a6a6a6" text-anchor="middle" stroke="#000" stroke-width=".5" paint-order="stroke">Reset</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="752" height="506" viewBox="0 0 752 506">
+<rect width="752" height="506" fill="#0e0e0e"/>
+<g font-family="Arial, sans-serif">
+<text x="40" y="32" font-size="11" fill="#bbbbbb" text-anchor="start">PROFIT &amp; LOSS  /  READABILITY UPDATE</text>
+<text x="40" y="65" font-size="23" fill="#f2f2f2" text-anchor="start">Larger text. Room to breathe.</text>
 </g>
-<g transform="translate(536 100) scale(2)">
-<rect x="0.5" y="0.5" width="235" height="251" fill="#1a1a1a" stroke="#000" stroke-width="1"/>
-<rect x="1" y="1" width="234" height="25" fill="#111"/>
-<text x="10" y="18" font-size="11" fill="#e6e6e6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">Profit &amp; Loss</text>
-<rect x="212" y="2" width="22" height="22" fill="#111" stroke="#000" stroke-width="1"/>
-<text x="223" y="17" font-size="11" fill="#a6a6a6" text-anchor="middle" stroke="#000" stroke-width=".5" paint-order="stroke">x</text>
-<rect x="8" y="32" width="108" height="20" fill="#0e0e0e" stroke="#000" stroke-width="1"/>
-<text x="62" y="46" font-size="11" fill="#a6a6a6" text-anchor="middle" stroke="#000" stroke-width=".5" paint-order="stroke">Session</text>
-<rect x="120" y="32" width="108" height="20" fill="#292929" stroke="#000" stroke-width="1"/>
-<text x="174" y="46" font-size="11" fill="#e6e6e6" text-anchor="middle" stroke="#000" stroke-width=".5" paint-order="stroke">History</text>
-<path d="M121 51h106" stroke="#1785d1" stroke-width="1"/>
-<text x="14" y="69" font-size="10" fill="#7a7a7a" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">DAY</text>
-<text x="222" y="69" font-size="10" fill="#7a7a7a" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">NET</text>
-<text x="14" y="88" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">Today</text>
-<text x="222" y="88" font-size="11" fill="#61d161" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">+12<tspan fill="#858585">g</tspan> 48<tspan fill="#858585">s</tspan> 30<tspan fill="#858585">c</tspan></text>
-<text x="14" y="108" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">26 Dec</text>
-<text x="222" y="108" font-size="11" fill="#eb5252" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">-2<tspan fill="#858585">g</tspan> 10<tspan fill="#858585">s</tspan> 0<tspan fill="#858585">c</tspan></text>
-<text x="14" y="128" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">25 Dec</text>
-<text x="222" y="128" font-size="11" fill="#61d161" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">+8<tspan fill="#858585">g</tspan> 0<tspan fill="#858585">s</tspan> 0<tspan fill="#858585">c</tspan></text>
-<text x="14" y="148" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">24 Dec</text>
-<text x="222" y="148" font-size="11" fill="#e6e6e6" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">0<tspan fill="#858585">c</tspan></text>
-<text x="14" y="168" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">23 Dec</text>
-<text x="222" y="168" font-size="11" fill="#61d161" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">+5<tspan fill="#858585">g</tspan> 25<tspan fill="#858585">s</tspan> 0<tspan fill="#858585">c</tspan></text>
-<text x="14" y="188" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">22 Dec</text>
-<text x="222" y="188" font-size="11" fill="#eb5252" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">-75<tspan fill="#858585">s</tspan> 0<tspan fill="#858585">c</tspan></text>
-<text x="14" y="208" font-size="11" fill="#a6a6a6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">21 Dec</text>
-<text x="222" y="208" font-size="11" fill="#61d161" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">+3<tspan fill="#858585">g</tspan> 0<tspan fill="#858585">s</tspan> 0<tspan fill="#858585">c</tspan></text>
-<path d="M14 221H222" stroke="#383838"/>
-<text x="14" y="244" font-size="11" fill="#e6e6e6" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">7-day net</text>
-<text x="222" y="244" font-size="12" fill="#61d161" text-anchor="end" stroke="#000" stroke-width=".5" paint-order="stroke">+25<tspan fill="#858585">g</tspan> 88<tspan fill="#858585">s</tspan> 30<tspan fill="#858585">c</tspan></text>
+<g transform="translate(40 100)" font-family="Georgia, Times New Roman, serif">
+<rect x="0.5" y="0.5" width="279" height="223" fill="#1a1a1a" stroke="#000" stroke-width="1"/>
+<rect x="1" y="1" width="278" height="29" fill="#111"/>
+<text x="10" y="21" font-size="14" fill="#f2f2f2" text-anchor="start">Profit &amp; Loss</text>
+<rect x="252" y="2" width="26" height="26" fill="#111" stroke="#000" stroke-width="1"/>
+<text x="265" y="20" font-size="14" fill="#cccccc" text-anchor="middle">x</text>
+<rect x="8" y="36" width="130" height="26" fill="#292929" stroke="#000" stroke-width="1"/>
+<text x="73" y="54" font-size="14" fill="#f2f2f2" text-anchor="middle">Session</text>
+<path d="M9 61h128" stroke="#1785d1"/>
+<rect x="142" y="36" width="130" height="26" fill="#0e0e0e" stroke="#000" stroke-width="1"/>
+<text x="207" y="54" font-size="14" fill="#cccccc" text-anchor="middle">History</text>
+<rect x="8" y="74" width="264" height="66" fill="#0e0e0e" stroke="#000" stroke-width="1"/>
+<text x="16" y="96" font-size="13" fill="#b3b3b3" text-anchor="start">SESSION NET</text>
+<text x="16" y="127" font-size="24" fill="#82d982" text-anchor="start">+12<tspan fill="#b8b8b8">g</tspan> 48<tspan fill="#b8b8b8">s</tspan> 30<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="162" font-size="14" fill="#cccccc" text-anchor="start">In</text>
+<text x="266" y="162" font-size="14" fill="#82d982" text-anchor="end">15<tspan fill="#b8b8b8">g</tspan> 62<tspan fill="#b8b8b8">s</tspan> 80<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="186" font-size="14" fill="#cccccc" text-anchor="start">Out</text>
+<text x="266" y="186" font-size="14" fill="#f57a7a" text-anchor="end">3<tspan fill="#b8b8b8">g</tspan> 14<tspan fill="#b8b8b8">s</tspan> 50<tspan fill="#b8b8b8">c</tspan></text>
+<rect x="95" y="191" width="90" height="26" fill="#242424" stroke="#000" stroke-width="1"/>
+<text x="140" y="210" font-size="14" fill="#cccccc" text-anchor="middle">Reset</text>
 </g>
-<text x="32" y="482" font-size="12" fill="#888888" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">SESSION  /  236 × 176 UI units</text>
-<text x="536" y="637" font-size="12" fill="#888888" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">HISTORY  /  236 × 252 UI units</text>
-<text x="32" y="637" font-size="12" fill="#777777" text-anchor="start" stroke="#000" stroke-width=".5" paint-order="stroke">Design reference · shown at 2× · game font rendering may differ</text>
+<g transform="translate(400 100)" font-family="Georgia, Times New Roman, serif">
+<rect x="0.5" y="0.5" width="279" height="327" fill="#1a1a1a" stroke="#000" stroke-width="1"/>
+<rect x="1" y="1" width="278" height="29" fill="#111"/>
+<text x="10" y="21" font-size="14" fill="#f2f2f2" text-anchor="start">Profit &amp; Loss</text>
+<rect x="252" y="2" width="26" height="26" fill="#111" stroke="#000" stroke-width="1"/>
+<text x="265" y="20" font-size="14" fill="#cccccc" text-anchor="middle">x</text>
+<rect x="8" y="36" width="130" height="26" fill="#0e0e0e" stroke="#000" stroke-width="1"/>
+<text x="73" y="54" font-size="14" fill="#cccccc" text-anchor="middle">Session</text>
+<rect x="142" y="36" width="130" height="26" fill="#292929" stroke="#000" stroke-width="1"/>
+<text x="207" y="54" font-size="14" fill="#f2f2f2" text-anchor="middle">History</text>
+<path d="M143 61h128" stroke="#1785d1"/>
+<text x="14" y="89" font-size="13" fill="#b3b3b3" text-anchor="start">DAY</text>
+<text x="266" y="89" font-size="13" fill="#b3b3b3" text-anchor="end">NET</text>
+<text x="14" y="116" font-size="14" fill="#cccccc" text-anchor="start">Today</text>
+<text x="266" y="116" font-size="14" fill="#82d982" text-anchor="end">+12<tspan fill="#b8b8b8">g</tspan> 48<tspan fill="#b8b8b8">s</tspan> 30<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="142" font-size="14" fill="#cccccc" text-anchor="start">26 Dec</text>
+<text x="266" y="142" font-size="14" fill="#f57a7a" text-anchor="end">-2<tspan fill="#b8b8b8">g</tspan> 10<tspan fill="#b8b8b8">s</tspan> 0<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="168" font-size="14" fill="#cccccc" text-anchor="start">25 Dec</text>
+<text x="266" y="168" font-size="14" fill="#82d982" text-anchor="end">+8<tspan fill="#b8b8b8">g</tspan> 0<tspan fill="#b8b8b8">s</tspan> 0<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="194" font-size="14" fill="#cccccc" text-anchor="start">24 Dec</text>
+<text x="266" y="194" font-size="14" fill="#f2f2f2" text-anchor="end">0<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="220" font-size="14" fill="#cccccc" text-anchor="start">23 Dec</text>
+<text x="266" y="220" font-size="14" fill="#82d982" text-anchor="end">+5<tspan fill="#b8b8b8">g</tspan> 25<tspan fill="#b8b8b8">s</tspan> 0<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="246" font-size="14" fill="#cccccc" text-anchor="start">22 Dec</text>
+<text x="266" y="246" font-size="14" fill="#f57a7a" text-anchor="end">-75<tspan fill="#b8b8b8">s</tspan> 0<tspan fill="#b8b8b8">c</tspan></text>
+<text x="14" y="272" font-size="14" fill="#cccccc" text-anchor="start">21 Dec</text>
+<text x="266" y="272" font-size="14" fill="#82d982" text-anchor="end">+3<tspan fill="#b8b8b8">g</tspan> 0<tspan fill="#b8b8b8">s</tspan> 0<tspan fill="#b8b8b8">c</tspan></text>
+<path d="M14 288H266" stroke="#383838"/>
+<text x="14" y="317" font-size="14" fill="#f2f2f2" text-anchor="start">7-day net</text>
+<text x="266" y="317" font-size="16" fill="#82d982" text-anchor="end">+25<tspan fill="#b8b8b8">g</tspan> 88<tspan fill="#b8b8b8">s</tspan> 30<tspan fill="#b8b8b8">c</tspan></text>
+</g><g font-family="Arial, sans-serif">
+<text x="40" y="350" font-size="12" fill="#bbbbbb" text-anchor="start">280 × 224 UI units</text>
+<text x="400" y="451" font-size="12" fill="#bbbbbb" text-anchor="start">280 × 328 UI units</text>
+<text x="40" y="477" font-size="12" fill="#bbbbbb" text-anchor="start">Native-size design reference · game font rendering may differ</text>
 </g></svg>
