@@ -55,6 +55,30 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(info["Version"], "0.4.5")
         self.assertEqual(self.toc.read_bytes(), original)
 
+    def test_icon_texture_is_packaged_with_its_subfolder(self):
+        self.toc.write_text("## IconTexture: Interface\\AddOns\\ProfitAndLoss\\Media\\Icon.tga\n"
+                            + self.toc.read_text())
+        icon = self.root / "ProfitAndLoss" / "Media" / "Icon.tga"
+        icon.parent.mkdir()
+        icon.write_bytes(b"texture fixture")
+        with ZipFile(self.release_zip()) as archive:
+            self.assertEqual(archive.read("ProfitAndLoss/Media/Icon.tga"), icon.read_bytes())
+            self.assertEqual(len(archive.namelist()), 3)
+            self.assertNotIn("ProfitAndLoss/private.txt", archive.namelist())
+
+    def test_missing_icon_texture_fails_the_build(self):
+        self.toc.write_text("## IconTexture: Interface\\AddOns\\ProfitAndLoss\\Media\\Missing.tga\n"
+                            + self.toc.read_text())
+        with self.assertRaises(FileNotFoundError):
+            self.build()
+
+    def test_icon_metadata_cannot_leave_the_addon_folder(self):
+        self.toc.write_text("## IconTexture: Interface\\AddOns\\ProfitAndLoss\\..\\private.tga\n"
+                            + self.toc.read_text())
+        (self.root / "private.tga").write_bytes(b"private")
+        with self.assertRaisesRegex(ValueError, "leaves"):
+            self.build()
+
     def test_repeated_builds_match(self):
         first = self.release_zip().read_bytes()
         self.assertEqual(first, self.release_zip().read_bytes())
