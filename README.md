@@ -6,7 +6,7 @@ A small gold tracker for World of Warcraft: Forever. Shows session income, spend
 
 ## Install
 
-Copy the `ProfitAndLoss` folder into `_forever_/Interface/AddOns`, or extract the [addon ZIP](dist/ProfitAndLoss-0.4.3.zip) there.
+Copy the `ProfitAndLoss` folder into `_forever_/Interface/AddOns`, or extract the [addon ZIP](dist/ProfitAndLoss-0.4.4.zip) there.
 
 ```text
 _forever_/Interface/AddOns/ProfitAndLoss/ProfitAndLoss.toc
@@ -16,7 +16,7 @@ Restart WoW and enable **Profit & Loss** in the AddOns menu. When updating, repl
 
 Drag the title to move the tracker. Click the minimap coin button for settings, or drag it to move the button. Scale, position, visibility, and lock settings are saved per character. Scale defaults to 0.75 and supports 0.25–2.
 
-Sessions survive logout and `/reload`. **Reset clears only the current session.** Daily history keeps accumulating across resets, with older days removed automatically. Dates follow realm time.
+Same-day logins and `/reload` keep your session. Logging in or reloading on a new realm day starts it at zero. **Reset clears only the current session.** Daily history keeps accumulating across resets, with older days removed automatically. Dates follow realm time.
 
 Totals track changes in carried gold, including trades, mail, and bank transfers. Unsold items aren't valued.
 

@@ -574,4 +574,93 @@ equal(ProfitAndLossSettingsWindow:IsShown(), true, "settings remain reachable wi
 ns.Controls.SetMinimapVisible(true)
 SlashCmdList.PROFITANDLOSS("export")
 equal(ProfitAndLossExportWindow:IsShown(), true, "direct export command works")
+
+-- Upgrade an undated session from yesterday, preserving every historical total.
+ProfitAndLossDB = {
+    session = { income = 40000, spent = 0, lastMoney = 1720000 },
+    history = {
+        ["2026-12-27"] = { income = 40000, spent = 0 },
+        ["2026-12-26"] = { income = 50000, spent = 10000 },
+    },
+}
+serverDate = { year = 2026, month = 12, monthDay = 28, hour = 12, minute = 0 }
+money = 1720000
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+equal(ProfitAndLossDB.session.day, "2026-12-27", "legacy session dated before history rolls forward")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 0, "new-day login resets yesterday's session")
+equal(ProfitAndLossDB.session.income, 0, "new day clears session income")
+equal(ProfitAndLossDB.session.spent, 0, "new day clears session spending")
+equal(ProfitAndLossDB.session.lastMoney, 1720000, "new day uses loaded wallet without a transaction")
+equal(ProfitAndLossDB.session.day, "2026-12-28", "new session saves the realm date")
+equal(L.Net(ProfitAndLossDB.history["2026-12-27"]), 40000, "yesterday's net survives automatic reset")
+equal(L.Net(ProfitAndLossDB.history["2026-12-26"]), 40000, "older day's net survives automatic reset")
+equal(L.Net(ProfitAndLossDB.history["2026-12-28"]), 0, "today's history starts at zero")
+equal(H.Total(ProfitAndLossDB.history), 80000, "automatic reset preserves weekly net")
+money = 1721000
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), 1000, "new-day earnings start from zero")
+equal(L.Net(ProfitAndLossDB.history["2026-12-28"]), 1000, "new-day earnings enter today's history once")
+fire(handler, "PLAYER_LOGOUT")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 1000, "same-day login preserves the session")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", false, true)
+equal(L.Net(ProfitAndLossDB.session), 1000, "same-day reload preserves the session")
+
+-- Staying online through midnight does not itself end a session. The next
+-- login/reload starts fresh without clearing activity already recorded today.
+serverDate = { year = 2026, month = 12, monthDay = 29, hour = 0, minute = 0 }
+tickers[#tickers]()
+equal(L.Net(ProfitAndLossDB.session), 1000, "midnight history rollover alone does not reset the active session")
+money = 1722000
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), 2000, "online session continues until the next login")
+fire(handler, "PLAYER_LOGOUT")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", false, true)
+equal(L.Net(ProfitAndLossDB.session), 0, "first reload on a new date starts fresh")
+equal(L.Net(ProfitAndLossDB.history["2026-12-29"]), 1000, "already recorded current-day history is preserved")
+equal(L.Net(ProfitAndLossDB.history["2026-12-28"]), 1000, "prior day is not rewritten on login")
+
+-- Manual reset reads the current date even before the minute check fires.
+serverDate = { year = 2026, month = 12, monthDay = 30, hour = 0, minute = 0 }
+local totalBeforeDailyReset = H.Total(ProfitAndLossDB.history)
+SlashCmdList.PROFITANDLOSS("reset")
+StaticPopupDialogs[popup].OnAccept()
+equal(ProfitAndLossDB.session.day, "2026-12-30", "manual reset stamps the current realm date")
+equal(H.Total(ProfitAndLossDB.history), totalBeforeDailyReset, "manual daily reset preserves history")
+money = 1722500
+fire(handler, "PLAYER_MONEY")
+fire(handler, "PLAYER_LOGOUT")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 500, "manually reset session survives same-day login")
+
+-- Zoning must not be mistaken for a login, but a real reconnect using the
+-- existing Lua state still honors the new-day rule.
+serverDate = { year = 2026, month = 12, monthDay = 31, hour = 1, minute = 0 }
+fire(handler, "PLAYER_LEAVING_WORLD")
+money = 1722400
+fire(handler, "PLAYER_ENTERING_WORLD", false, false)
+equal(L.Net(ProfitAndLossDB.session), 400, "new-date zoning keeps session and records actual spending")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 0, "reconnect in retained Lua state resets on the new date")
+equal(ProfitAndLossDB.history["2026-12-31"].spent, 100, "reconnect leaves today's spending intact")
+money = 1722600
+fire(handler, "PLAYER_MONEY")
+fire(handler, "PLAYER_LOGOUT")
+serverDate = { year = 2027, month = 1, monthDay = 1, hour = 1, minute = 0 }
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(L.Net(ProfitAndLossDB.session), 0, "new-year login starts at zero")
+equal(ProfitAndLossDB.session.day, "2027-01-01", "session date handles year boundaries")
+equal(L.Net(ProfitAndLossDB.history["2026-12-31"]), 100, "new-year reset preserves the prior day's result")
 print(string.format("Passed %d checks (ledger, formatting, and addon lifecycle).", checks))

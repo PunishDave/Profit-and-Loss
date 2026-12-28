@@ -16,8 +16,8 @@ function Ledger.OpeningNet(saved)
     return 0
 end
 
-function Ledger.New(money)
-    return { income = 0, spent = 0, lastMoney = money }
+function Ledger.New(money, day)
+    return { income = 0, spent = 0, lastMoney = money, day = day }
 end
 
 function Ledger.Record(session, money)
@@ -40,17 +40,20 @@ function Ledger.Snapshot(session)
         income = session.income, spent = session.spent,
         lastMoney = session.lastMoney,
         openingNet = session.openingNet,
+        day = session.day,
     }
 end
 
-function Ledger.Restore(saved, money)
+function Ledger.Restore(saved, money, day)
     if type(saved) ~= "table" or not validNumber(saved.income)
-        or not validNumber(saved.spent) or not validNumber(saved.lastMoney) then
-        return Ledger.New(money)
+        or not validNumber(saved.spent) or not validNumber(saved.lastMoney)
+        or (day ~= nil and saved.day ~= day) then
+        return Ledger.New(money, day)
     end
     local session = {
         income = saved.income, spent = saved.spent, lastMoney = money,
         openingNet = saved.openingNet ~= nil and Ledger.OpeningNet(saved) or nil,
+        day = day or saved.day,
     }
     -- Keep earned totals, but never turn a login/reload wallet difference into
     -- a transaction. The saved wallet may be old or from a damaged old release.

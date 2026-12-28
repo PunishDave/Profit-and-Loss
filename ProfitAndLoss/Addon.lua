@@ -103,7 +103,7 @@ local function reset()
     if not worldReady then return end
     -- Reset only the session, using the last observed balance. History is
     -- updated exclusively by observed money changes, never by this button.
-    session = Ledger.New(session.lastMoney)
+    session = Ledger.New(session.lastMoney, History.Key(C_DateAndTime.GetCurrentCalendarTime()))
     db.session = Ledger.Snapshot(session)
     update()
 end
@@ -435,6 +435,16 @@ events:SetScript("OnEvent", function(self, event, ...)
         if ... ~= addonName then return end
         if type(ProfitAndLossDB) ~= "table" then ProfitAndLossDB = {} end
         db = ProfitAndLossDB
+        -- Older saves did not date sessions. Infer their last realm day before
+        -- the history window is advanced for this login; do not edit history.
+        if type(db.session) == "table" and db.session.day == nil and type(db.history) == "table" then
+            local latest
+            for day in pairs(db.history) do
+                if type(day) == "string" and day:match("^%d%d%d%d%-%d%d%-%d%d$")
+                    and (not latest or day > latest) then latest = day end
+            end
+            db.session.day = latest
+        end
         if type(db.scale) ~= "number" or not (db.scale >= Theme.minScale and db.scale <= Theme.maxScale) then db.scale = Theme.defaultScale end
         if type(db.minimapAngle) ~= "number" or not (math.abs(db.minimapAngle) < math.huge) then db.minimapAngle = 225 end
         db.minimapAngle = db.minimapAngle % 360
@@ -443,14 +453,23 @@ events:SetScript("OnEvent", function(self, event, ...)
         if not db then return end
         worldReady = true
         if session then
-            recordMoney()
+            local isInitialLogin, isReloadingUI = ...
+            if isInitialLogin or isReloadingUI then
+                rollHistory()
+                local money = GetMoney()
+                if not Ledger.ValidMoney(money) then worldReady = false; return end
+                session = Ledger.Restore(session, money, historyDay)
+                db.session = Ledger.Snapshot(session)
+            else
+                recordMoney()
+            end
             update()
             return
         end
         rollHistory()
         local money = GetMoney()
         if not Ledger.ValidMoney(money) then worldReady = false; return end
-        session = Ledger.Restore(db.session, money)
+        session = Ledger.Restore(db.session, money, historyDay)
         db.session = Ledger.Snapshot(session)
         buildWindow()
         update()
