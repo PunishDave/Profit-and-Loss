@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 luac.out
+.release/
+.env
+.env.*

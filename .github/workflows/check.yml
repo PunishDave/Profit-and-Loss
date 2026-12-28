@@ -1,0 +1,33 @@
+name: Check addon
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Test addon and release tools
+        run: |
+          lua5.1 tests/run.lua
+          python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Package addon
+        run: python3 scripts/package.py --output-dir .release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProfitAndLoss
+          path: .release/*.zip
+          if-no-files-found: error
