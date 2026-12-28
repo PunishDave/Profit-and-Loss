@@ -47,10 +47,14 @@ def build(root=ROOT, output_dir=None, tag=None, project_id=None):
             text = text.replace("\n\n", f"\n## X-Curse-Project-ID: {project_id}\n\n", 1)
 
     entries = {TOC_NAME: text.encode("utf-8")}
-    for line in text.splitlines():
-        entry = line.strip().replace("\\", "/")
-        if not entry or entry.startswith("#"):
-            continue
+    files = [line.strip().replace("\\", "/") for line in text.splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    # Texture metadata refers to assets, not files for WoW to execute.
+    icon = info.get("IconTexture", "").replace("\\", "/")
+    icon_prefix = f"Interface/AddOns/{ADDON_NAME}/"
+    if icon.startswith(icon_prefix):
+        files.append(icon[len(icon_prefix):])
+    for entry in files:
         path = addon / entry
         if (".." in Path(entry).parts or path.is_symlink()
                 or not path.resolve().is_relative_to(addon.resolve())):

@@ -4,10 +4,18 @@ local Theme = ns.Theme
 local db, session, window, historyDays, historyDay, dayTicker
 local worldReady = false
 local events = CreateFrame("Frame")
-local green, red, neutral = Theme.gain, Theme.loss, Theme.text
 
 local function refreshSettings()
     ns.Settings.Refresh()
+end
+
+local function updateVisibility()
+    if not db or not window then return end
+    local inRaid = IsInRaid()
+    local autoHidden = (inRaid and db.hideInRaid)
+        or (not inRaid and IsInGroup() and db.hideInParty)
+    local visible = not db.hidden and not autoHidden
+    if window:IsShown() ~= visible then window:SetShown(visible) end
 end
 
 local function say(message)
@@ -15,7 +23,7 @@ local function say(message)
 end
 
 local function colorFor(amount)
-    return unpack(amount > 0 and green or (amount < 0 and red or neutral))
+    return unpack(amount > 0 and Theme.gain or (amount < 0 and Theme.loss or Theme.text))
 end
 
 local function savePosition()
@@ -123,26 +131,24 @@ end
 
 local function tooltip(owner, title, lines)
     GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
-    GameTooltip:SetText(title, unpack(Theme.accent))
-    for _, line in ipairs(lines) do GameTooltip:AddLine(line, Theme.text[1], Theme.text[2], Theme.text[3], true) end
+    GameTooltip:SetText(title, unpack(Theme.tooltipAccent))
+    for _, line in ipairs(lines) do
+        GameTooltip:AddLine(line, Theme.tooltipText[1], Theme.tooltipText[2], Theme.tooltipText[3], true)
+    end
     GameTooltip:Show()
 end
 
-local function text(parent, size, r, g, b)
+local function text(parent, size, role)
     local label = parent:CreateFontString(nil, "OVERLAY")
     label:SetFont(Theme.font, size, Theme.fontFlags)
-    label:SetTextColor(r, g, b)
+    Theme.Bind(label, "SetTextColor", role)
     return label
 end
 
-local function panel(frame, background)
-    frame:SetBackdrop(Theme.backdrop)
-    frame:SetBackdropColor(unpack(background))
-    frame:SetBackdropBorderColor(unpack(Theme.border))
-end
+local panel = Theme.Panel
 
 local function buttonText(button, caption, size)
-    local label = text(button, size, unpack(Theme.muted))
+    local label = text(button, size, "muted")
     label:SetPoint("CENTER")
     button:SetFontString(label)
     button:SetText(caption)
@@ -157,9 +163,9 @@ local function buildWindow()
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
-    panel(frame, Theme.background)
+    panel(frame, "background")
     local titleBar = frame:CreateTexture(nil, "BACKGROUND")
-    titleBar:SetColorTexture(unpack(Theme.header))
+    Theme.Bind(titleBar, "SetColorTexture", "header")
     titleBar:SetPoint("TOPLEFT", 1, -1)
     titleBar:SetPoint("TOPRIGHT", -1, -1)
     titleBar:SetHeight(29)
@@ -181,16 +187,16 @@ local function buildWindow()
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function() if not db.locked then frame:StartMoving() end end)
     header:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); savePosition() end)
-    local title = text(header, 14, unpack(Theme.text))
+    local title = text(header, 14, "text")
     title:SetPoint("LEFT", 9, 1)
     title:SetText("Profit & Loss")
 
     local close = CreateFrame("Button", nil, frame, "BackdropTemplate")
     close:SetSize(26, 26)
     close:SetPoint("TOPRIGHT", -2, -2)
-    panel(close, Theme.header)
+    panel(close, "header")
     local closeLabel = buttonText(close, "x", 14)
-    close:SetScript("OnClick", function() db.hidden = true; frame:Hide(); refreshSettings() end)
+    close:SetScript("OnClick", function() ns.Controls.SetVisible(false) end)
     close:SetScript("OnEnter", function(self)
         closeLabel:SetTextColor(unpack(Theme.text))
         self:SetBackdropBorderColor(unpack(Theme.accent))
@@ -213,12 +219,12 @@ local function buildWindow()
             button:SetPoint("TOPLEFT", frame, "TOP", 2, -36)
             button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -36)
         end
-        panel(button, Theme.inset)
-        button.label = text(button, 14, unpack(Theme.muted))
+        panel(button, "inset")
+        button.label = text(button, 14, "muted")
         button.label:SetPoint("CENTER")
         button.label:SetText(name == "session" and "Session" or "History")
         button.underline = button:CreateTexture(nil, "ARTWORK")
-        button.underline:SetColorTexture(Theme.accent[1], Theme.accent[2], Theme.accent[3], 1)
+        Theme.Bind(button.underline, "SetColorTexture", "accent")
         button.underline:SetHeight(1)
         button.underline:SetPoint("BOTTOMLEFT", 1, 1)
         button.underline:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -244,8 +250,8 @@ local function buildWindow()
     netPanel:SetHeight(48)
     netPanel:SetPoint("TOPLEFT", 8, -4)
     netPanel:SetPoint("TOPRIGHT", -8, -4)
-    panel(netPanel, Theme.inset)
-    frame.net = text(netPanel, 24, unpack(neutral))
+    panel(netPanel, "inset")
+    frame.net = text(netPanel, 24, "text")
     frame.net:SetPoint("TOPLEFT", 8, -11)
     netPanel:EnableMouse(true)
     netPanel:SetScript("OnEnter", function(self)
@@ -259,20 +265,20 @@ local function buildWindow()
         tooltip(self, net, lines)
     end)
     netPanel:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    local function row(label, y, tint)
-        local name = text(sessionView, 14, unpack(Theme.muted))
+    local function row(label, y, role)
+        local name = text(sessionView, 14, "muted")
         name:SetPoint("TOPLEFT", 14, y)
         name:SetText(label)
-        local value = text(sessionView, 14, unpack(tint))
+        local value = text(sessionView, 14, role)
         value:SetPoint("TOPRIGHT", -14, y)
         return value
     end
-    frame.income = row("In", -60, green)
-    frame.spent = row("Out", -84, red)
+    frame.income = row("In", -60, "gain")
+    frame.spent = row("Out", -84, "loss")
     local resetButton = CreateFrame("Button", nil, sessionView, "BackdropTemplate")
     resetButton:SetSize(90, 26)
     resetButton:SetPoint("BOTTOM", 0, 7)
-    panel(resetButton, Theme.button)
+    panel(resetButton, "button")
     local resetLabel = buttonText(resetButton, "Reset", 14)
     resetButton:SetScript("OnClick", function() StaticPopup_Show("PROFITANDLOSS_RESET") end)
     resetButton:SetScript("OnEnter", function(self)
@@ -298,13 +304,13 @@ local function buildWindow()
         dayRow:SetPoint("TOPRIGHT", -14, -6 - (i - 1) * 26)
         dayRow:EnableMouse(true)
         local highlight = dayRow:CreateTexture(nil, "BACKGROUND")
-        highlight:SetColorTexture(unpack(Theme.hover))
+        Theme.Bind(highlight, "SetColorTexture", "hover")
         highlight:SetPoint("TOPLEFT", -5, 0)
         highlight:SetPoint("BOTTOMRIGHT", 5, 0)
         highlight:Hide()
-        dayRow.label = text(dayRow, 14, unpack(Theme.muted))
+        dayRow.label = text(dayRow, 14, "muted")
         dayRow.label:SetPoint("LEFT")
-        dayRow.net = text(dayRow, 14, unpack(neutral))
+        dayRow.net = text(dayRow, 14, "text")
         dayRow.net:SetPoint("RIGHT")
         dayRow:SetScript("OnEnter", function(self)
             if not self.day then return end
@@ -327,7 +333,7 @@ local function buildWindow()
         frame.historyRows[i] = dayRow
     end
     local historyDivider = historyView:CreateTexture(nil, "ARTWORK")
-    historyDivider:SetColorTexture(unpack(Theme.separator))
+    Theme.Bind(historyDivider, "SetColorTexture", "separator")
     historyDivider:SetHeight(1)
     historyDivider:SetPoint("TOPLEFT", 14, -196)
     historyDivider:SetPoint("TOPRIGHT", -14, -196)
@@ -341,16 +347,16 @@ local function buildWindow()
         if frame.historyTotal:GetText() ~= exact then tooltip(self, exact, {}) end
     end)
     summary:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    local totalHeading = text(summary, 14, unpack(Theme.text))
+    local totalHeading = text(summary, 14, "text")
     totalHeading:SetPoint("LEFT")
     totalHeading:SetText("7-day net")
     frame.historyTotalHeading = totalHeading
-    frame.historyTotal = text(summary, 16, unpack(neutral))
+    frame.historyTotal = text(summary, 16, "text")
     frame.historyTotal:SetPoint("RIGHT")
 
     selectTab("session")
     frame:SetScript("OnShow", update)
-    frame:SetShown(not db.hidden)
+    updateVisibility()
 end
 
 StaticPopupDialogs["PROFITANDLOSS_RESET"] = {
@@ -365,7 +371,16 @@ ns.Controls = {
     GetWindowScale = function() return window:GetScale() end,
     GetOptions = function()
         return { scale = db.scale, visible = not db.hidden, locked = not not db.locked,
-            minimapVisible = not db.minimapHidden, minimapAngle = db.minimapAngle }
+            minimapVisible = not db.minimapHidden, minimapAngle = db.minimapAngle,
+            hideInParty = not not db.hideInParty, hideInRaid = not not db.hideInRaid,
+            theme = db.theme }
+    end,
+    SetTheme = function(name)
+        if not Theme.Set(name) then return false end
+        db.theme = name
+        selectTab(window.activeTab)
+        refreshSettings()
+        return true
     end,
     SetScale = function(value)
         if type(value) ~= "number" or not (value >= Theme.minScale and value <= Theme.maxScale) then
@@ -379,7 +394,17 @@ ns.Controls = {
     end,
     SetVisible = function(visible)
         db.hidden = not visible
-        window:SetShown(visible)
+        updateVisibility()
+        refreshSettings()
+    end,
+    SetHideInParty = function(hidden)
+        db.hideInParty = not not hidden
+        updateVisibility()
+        refreshSettings()
+    end,
+    SetHideInRaid = function(hidden)
+        db.hideInRaid = not not hidden
+        updateVisibility()
         refreshSettings()
     end,
     SetLocked = function(locked)
@@ -424,7 +449,7 @@ SlashCmdList.PROFITANDLOSS = function(message)
         savePosition()
         ns.Controls.SetVisible(true)
     elseif command == "" or command == "show" or command == "hide" then
-        ns.Controls.SetVisible(not (command == "hide" or (command == "" and window:IsShown())))
+        ns.Controls.SetVisible(not (command == "hide" or (command == "" and not db.hidden)))
     else
         say("/pnl [settings | export | show | hide | session | history | reset | lock | unlock | center | scale <size>]")
     end
@@ -435,6 +460,7 @@ events:SetScript("OnEvent", function(self, event, ...)
         if ... ~= addonName then return end
         if type(ProfitAndLossDB) ~= "table" then ProfitAndLossDB = {} end
         db = ProfitAndLossDB
+        if not Theme.Set(db.theme) then db.theme = "dark"; Theme.Set(db.theme) end
         -- Older saves did not date sessions. Infer their last realm day before
         -- the history window is advanced for this login; do not edit history.
         if type(db.session) == "table" and db.session.day == nil and type(db.history) == "table" then
@@ -464,6 +490,7 @@ events:SetScript("OnEvent", function(self, event, ...)
                 recordMoney()
             end
             update()
+            updateVisibility()
             return
         end
         rollHistory()
@@ -477,6 +504,8 @@ events:SetScript("OnEvent", function(self, event, ...)
         ns.MinimapButton.Initialize(ns.Controls)
         -- One small check per minute also expires dates while idle or hidden.
         dayTicker = C_Timer.NewTicker(60, function() if rollHistory() then update() end end)
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        updateVisibility()
     elseif (event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED") and window then
         update()
         ns.Settings.Layout()
@@ -503,3 +532,4 @@ events:RegisterEvent("PLAYER_MONEY")
 events:RegisterEvent("PLAYER_LOGOUT")
 events:RegisterEvent("UI_SCALE_CHANGED")
 events:RegisterEvent("DISPLAY_SIZE_CHANGED")
+events:RegisterEvent("GROUP_ROSTER_UPDATE")

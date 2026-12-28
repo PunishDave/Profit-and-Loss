@@ -4,16 +4,12 @@ local Settings = {}
 ns.Settings = Settings
 local api, window, exportWindow
 
-local function panel(frame, background)
-    frame:SetBackdrop(Theme.backdrop)
-    frame:SetBackdropColor(unpack(background))
-    frame:SetBackdropBorderColor(unpack(Theme.border))
-end
+local panel = Theme.Panel
 
-local function label(parent, caption, size, color)
+local function label(parent, caption, size, role)
     local text = parent:CreateFontString(nil, "OVERLAY")
     text:SetFont(Theme.font, size or 14, Theme.fontFlags)
-    text:SetTextColor(unpack(color or Theme.text))
+    Theme.Bind(text, "SetTextColor", role or "text")
     text:SetText(caption)
     return text
 end
@@ -21,22 +17,23 @@ end
 local function button(parent, caption, width, onClick, background)
     local control = CreateFrame("Button", nil, parent, "BackdropTemplate")
     control:SetSize(width, 26)
-    background = background or Theme.button
+    background = background or "button"
     panel(control, background)
-    local text = label(control, caption, 14, Theme.muted)
+    local text = label(control, caption, 14, "muted")
     text:SetPoint("CENTER")
     control:SetFontString(text)
     control:SetText(caption)
+    control.label = text
     control:SetScript("OnClick", onClick)
     control:SetScript("OnEnter", function(self)
-        self:SetBackdropColor(unpack(background == Theme.header and background or Theme.hover))
+        self:SetBackdropColor(unpack(background == "header" and Theme.header or Theme.hover))
         self:SetBackdropBorderColor(unpack(Theme.accent))
         text:SetTextColor(unpack(Theme.text))
     end)
     control:SetScript("OnLeave", function(self)
-        self:SetBackdropColor(unpack(background))
-        self:SetBackdropBorderColor(unpack(Theme.border))
-        text:SetTextColor(unpack(Theme.muted))
+        self:SetBackdropColor(unpack(self.selected and Theme.selected or Theme[background]))
+        self:SetBackdropBorderColor(unpack(self.selected and Theme.accent or Theme.border))
+        text:SetTextColor(unpack(self.selected and Theme.text or Theme.muted))
     end)
     return control
 end
@@ -62,15 +59,15 @@ local function dialog(name, title, width, height)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
     frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    panel(frame, Theme.background)
+    panel(frame, "background")
     local titleBar = frame:CreateTexture(nil, "BACKGROUND")
-    titleBar:SetColorTexture(unpack(Theme.header))
+    Theme.Bind(titleBar, "SetColorTexture", "header")
     titleBar:SetPoint("TOPLEFT", 1, -1)
     titleBar:SetPoint("TOPRIGHT", -1, -1)
     titleBar:SetHeight(29)
     local heading = label(frame, title, 14)
     heading:SetPoint("TOPLEFT", 10, -8)
-    local close = button(frame, "x", 26, function() frame:Hide() end, Theme.header)
+    local close = button(frame, "x", 26, function() frame:Hide() end, "header")
     close:SetPoint("TOPRIGHT", -2, -2)
     table.insert(UISpecialFrames, name)
     layout(frame)
@@ -85,12 +82,12 @@ local function toggleRow(parent, caption, y, onClick)
     local box = CreateFrame("Frame", nil, control, "BackdropTemplate")
     box:SetSize(18, 18)
     box:SetPoint("LEFT")
-    panel(box, Theme.inset)
+    panel(box, "inset")
     control.mark = box:CreateTexture(nil, "ARTWORK")
-    control.mark:SetColorTexture(Theme.accent[1], Theme.accent[2], Theme.accent[3], 1)
+    Theme.Bind(control.mark, "SetColorTexture", "accent")
     control.mark:SetSize(10, 10)
     control.mark:SetPoint("CENTER")
-    local text = label(control, caption, 14, Theme.muted)
+    local text = label(control, caption, 14, "muted")
     text:SetPoint("LEFT", 28, 0)
     control:SetScript("OnClick", function(self) onClick(not self.value) end)
     return control
@@ -105,6 +102,12 @@ function Settings.Refresh()
     Settings.Layout()
     if not window then return end
     local options = api.GetOptions()
+    for name, control in pairs(window.themeButtons) do
+        control.selected = name == options.theme
+        control:SetBackdropColor(unpack(control.selected and Theme.selected or Theme.button))
+        control:SetBackdropBorderColor(unpack(control.selected and Theme.accent or Theme.border))
+        control.label:SetTextColor(unpack(control.selected and Theme.text or Theme.muted))
+    end
     window.scaleField:SetText(tostring(options.scale))
     window.scaleField:SetBackdropBorderColor(unpack(Theme.border))
     for key, control in pairs(window.toggles) do
@@ -115,13 +118,13 @@ end
 
 local function buildExport()
     local frame = dialog("ProfitAndLossExportWindow", "Export", 600, 348)
-    local help = label(frame, "Copy and save as .csv.", 13, Theme.muted)
+    local help = label(frame, "Copy and save as .csv.", 13, "muted")
     help:SetPoint("TOPLEFT", 14, -46)
     help:SetPoint("TOPRIGHT", -14, -46)
     help:SetJustifyH("LEFT")
     help:SetWordWrap(true)
     help:SetHeight(24)
-    frame.filename = label(frame, "", 12, Theme.dim)
+    frame.filename = label(frame, "", 12, "dim")
     frame.filename:SetPoint("TOPLEFT", 14, -76)
     frame.filename:SetPoint("TOPRIGHT", -14, -76)
     frame.filename:SetJustifyH("LEFT")
@@ -130,7 +133,7 @@ local function buildExport()
     local background = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     background:SetPoint("TOPLEFT", 14, -110)
     background:SetPoint("BOTTOMRIGHT", -14, 54)
-    panel(background, Theme.inset)
+    panel(background, "inset")
     local scroll = CreateFrame("ScrollFrame", nil, background, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 8, -8)
     scroll:SetPoint("BOTTOMRIGHT", -28, 8)
@@ -138,7 +141,7 @@ local function buildExport()
     edit:SetMultiLine(true)
     edit:SetAutoFocus(false)
     edit:SetFont(Theme.font, 13, Theme.fontFlags)
-    edit:SetTextColor(unpack(Theme.text))
+    Theme.Bind(edit, "SetTextColor", "text")
     edit:SetMaxLetters(0)
     edit:SetWidth(532)
     edit:SetHeight(150)
@@ -170,17 +173,25 @@ function Settings.Export()
 end
 
 local function buildSettings()
-    local frame = dialog("ProfitAndLossSettingsWindow", "Settings", 340, 240)
-    local scaleLabel = label(frame, "Scale", 14, Theme.muted)
-    scaleLabel:SetPoint("TOPLEFT", 14, -60)
+    local frame = dialog("ProfitAndLossSettingsWindow", "Settings", 340, 342)
+    frame.themeButtons = {
+        dark = button(frame, "Dark", 154, function() api.SetTheme("dark") end),
+        light = button(frame, "Light", 154, function() api.SetTheme("light") end),
+    }
+    frame.themeButtons.dark:SetPoint("TOPLEFT", 14, -40)
+    frame.themeButtons.dark:SetPoint("TOPRIGHT", frame, "TOP", -2, -40)
+    frame.themeButtons.light:SetPoint("TOPLEFT", frame, "TOP", 2, -40)
+    frame.themeButtons.light:SetPoint("TOPRIGHT", -14, -40)
+    local scaleLabel = label(frame, "Scale", 14, "muted")
+    scaleLabel:SetPoint("TOPLEFT", 14, -94)
     local field = CreateFrame("EditBox", nil, frame, "BackdropTemplate")
     field:SetSize(70, 26)
-    field:SetPoint("TOPRIGHT", -100, -53)
-    panel(field, Theme.inset)
+    field:SetPoint("TOPRIGHT", -100, -87)
+    panel(field, "inset")
     field:SetAutoFocus(false)
     field:SetMaxLetters(8)
     field:SetFont(Theme.font, 14, Theme.fontFlags)
-    field:SetTextColor(unpack(Theme.text))
+    Theme.Bind(field, "SetTextColor", "text")
     field:SetJustifyH("CENTER")
     local function apply()
         local value = tonumber(field:GetText())
@@ -192,14 +203,16 @@ local function buildSettings()
         end
     end
     local applyButton = button(frame, "Apply", 76, apply)
-    applyButton:SetPoint("TOPRIGHT", -14, -53)
+    applyButton:SetPoint("TOPRIGHT", -14, -87)
     field:SetScript("OnEnterPressed", apply)
     field:SetScript("OnEscapePressed", function(self) self:ClearFocus(); Settings.Refresh() end)
     frame.scaleField = field
     frame.toggles = {
-        visible = toggleRow(frame, "Show tracker", -90, function(value) api.SetVisible(value) end),
-        locked = toggleRow(frame, "Lock tracker position", -124, function(value) api.SetLocked(value) end),
-        minimapVisible = toggleRow(frame, "Show minimap button", -158, function(value) api.SetMinimapVisible(value) end),
+        visible = toggleRow(frame, "Show tracker", -124, function(value) api.SetVisible(value) end),
+        locked = toggleRow(frame, "Lock tracker position", -158, function(value) api.SetLocked(value) end),
+        minimapVisible = toggleRow(frame, "Show minimap button", -192, function(value) api.SetMinimapVisible(value) end),
+        hideInParty = toggleRow(frame, "Hide when in party", -226, function(value) api.SetHideInParty(value) end),
+        hideInRaid = toggleRow(frame, "Hide when in raid", -260, function(value) api.SetHideInRaid(value) end),
     }
     frame.exportButton = button(frame, "Export history...", 180, Settings.Export)
     frame.exportButton:SetPoint("BOTTOM", 0, 14)

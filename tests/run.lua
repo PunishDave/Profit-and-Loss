@@ -125,6 +125,9 @@ equal(math.abs(squareX - 79) < 0.001 and math.abs(squareY - 79) < 0.001, true, "
 local widgets, money, popup = {}, 50000
 local walletReads = 0
 local canReadWallet = true
+local groupType = "solo"
+IsInGroup = function() return groupType ~= "solo" end
+IsInRaid = function() return groupType == "raid" end
 local tickers = {}
 C_Timer = { NewTicker = function(interval, callback)
     equal(interval, 60, "one lightweight calendar check per minute")
@@ -151,6 +154,11 @@ function Widget:SetPoint(...) self.point = { ... } end
 function Widget:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0 end
 function Widget:ClearAllPoints() self.point = nil end
 function Widget:SetText(value) self.text = value end
+function Widget:SetBackdropColor(...) self.backdropColor = { ... } end
+function Widget:SetBackdropBorderColor(...) self.backdropBorderColor = { ... } end
+function Widget:SetTextColor(...) self.textColor = { ... } end
+function Widget:SetColorTexture(...) self.colorTexture = { ... } end
+function Widget:SetVertexColor(...) self.vertexColor = { ... } end
 function Widget:GetText() return self.text or "" end
 function Widget:SetFocus() self.focused = true end
 function Widget:ClearFocus() self.focused = false end
@@ -212,7 +220,10 @@ UIParent:SetSize(1920, 1080)
 UIParent:SetScale(1)
 DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 StaticPopup_Show = function(key) popup = key end
-GameTooltip = { SetOwner = function() end, SetText = function() end, AddLine = function() end,
+local tooltipTitleColor, tooltipBodyColor
+GameTooltip = { SetOwner = function() end,
+    SetText = function(_, title, r, g, b) tooltipTitleColor = { r, g, b } end,
+    AddLine = function(_, line, r, g, b) tooltipBodyColor = { r, g, b } end,
     Show = function() end, Hide = function() end }
 
 local function loadAddon()
@@ -231,6 +242,7 @@ fire(handler, "ADDON_LOADED", "ProfitAndLoss")
 fire(handler, "PLAYER_ENTERING_WORLD", true, false)
 equal(plain(ProfitAndLossWindow.net.text), "0c", "login baseline")
 equal(count(ProfitAndLossDB.history), 7, "initialize history for existing settings")
+equal(ProfitAndLossDB.theme, "dark", "existing characters keep the dark theme by default")
 money = 70000
 fire(handler, "PLAYER_MONEY")
 equal(plain(ProfitAndLossWindow.net.text), "+2g 0s 0c", "live profit")
@@ -663,4 +675,236 @@ fire(handler, "PLAYER_ENTERING_WORLD", true, false)
 equal(L.Net(ProfitAndLossDB.session), 0, "new-year login starts at zero")
 equal(ProfitAndLossDB.session.day, "2027-01-01", "session date handles year boundaries")
 equal(L.Net(ProfitAndLossDB.history["2026-12-31"]), 100, "new-year reset preserves the prior day's result")
+
+-- Group visibility follows membership without changing the manual preference.
+equal(handler.GROUP_ROSTER_UPDATE, true, "group changes use an event rather than a polling loop")
+equal(ns.Controls.GetOptions().hideInParty, false, "party hiding is off for existing saves")
+equal(ns.Controls.GetOptions().hideInRaid, false, "raid hiding is off for existing saves")
+groupType = "party"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), true, "parties stay visible with defaults")
+groupType = "raid"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), true, "raids stay visible with defaults")
+groupType = "solo"
+fire(handler, "GROUP_ROSTER_UPDATE")
+
+SlashCmdList.PROFITANDLOSS("settings")
+if not ProfitAndLossSettingsWindow:IsShown() then SlashCmdList.PROFITANDLOSS("settings") end
+settings = ProfitAndLossSettingsWindow
+settings.toggles.hideInParty.scripts.OnClick(settings.toggles.hideInParty)
+equal(ProfitAndLossDB.hideInParty, true, "party setting is saved immediately")
+equal(ProfitAndLossWindow:IsShown(), true, "party option does not hide while solo")
+local groupHistory, groupSession = H.Total(ProfitAndLossDB.history), L.Net(ProfitAndLossDB.session)
+local groupWalletReads = walletReads
+local manualVisibility = ProfitAndLossDB.hidden
+groupType = "party"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), false, "party join automatically hides the tracker")
+equal(ProfitAndLossDB.hidden, manualVisibility, "automatic hiding preserves manual visibility")
+equal(settings.toggles.visible.value, true, "show tracker keeps the user's preference while auto-hidden")
+equal(settings:IsShown(), true, "settings remain usable when the tracker is auto-hidden")
+equal(ProfitAndLossMinimapButton:IsShown(), true, "minimap stays available while grouped")
+equal(walletReads, groupWalletReads, "roster changes do not sample the wallet")
+equal(H.Total(ProfitAndLossDB.history), groupHistory, "joining a party does not change history")
+equal(L.Net(ProfitAndLossDB.session), groupSession, "joining a party does not reset the session")
+SlashCmdList.PROFITANDLOSS("show")
+equal(ProfitAndLossWindow:IsShown(), false, "show command respects the party hiding rule")
+SlashCmdList.PROFITANDLOSS("history")
+equal(ProfitAndLossWindow:IsShown(), false, "history command respects the party hiding rule")
+SlashCmdList.PROFITANDLOSS("center")
+equal(ProfitAndLossWindow:IsShown(), false, "centering respects the party hiding rule")
+
+money = money + 12345
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), groupSession + 12345, "income continues while auto-hidden")
+equal(H.Total(ProfitAndLossDB.history), groupHistory + 12345, "hidden income enters daily history")
+money = money - 2345
+fire(handler, "PLAYER_MONEY")
+equal(L.Net(ProfitAndLossDB.session), groupSession + 10000, "spending continues while auto-hidden")
+equal(H.Total(ProfitAndLossDB.history), groupHistory + 10000, "hidden spending enters daily history")
+groupType = "solo"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), true, "leaving a party restores the tracker")
+equal(ProfitAndLossWindow.activeTab, "history", "leaving a group preserves the selected tab")
+
+groupType = "raid"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), true, "party option does not hide a raid")
+settings.toggles.hideInRaid.scripts.OnClick(settings.toggles.hideInRaid)
+equal(ProfitAndLossDB.hideInRaid, true, "raid setting is saved immediately")
+equal(ProfitAndLossWindow:IsShown(), false, "enabling raid hiding takes effect inside a raid")
+settings.toggles.hideInRaid.scripts.OnClick(settings.toggles.hideInRaid)
+equal(ProfitAndLossWindow:IsShown(), true, "disabling raid hiding restores the tracker immediately")
+ns.Controls.SetHideInParty(false)
+ns.Controls.SetHideInRaid(true)
+groupType = "party"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), true, "raid option does not hide a party")
+groupType = "raid"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), false, "party to raid conversion applies the raid rule")
+groupType = "party"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), true, "raid to party conversion applies the party rule")
+ns.Controls.SetHideInParty(true)
+equal(ProfitAndLossWindow:IsShown(), false, "enabling party hiding takes effect inside a party")
+ns.Controls.SetHideInParty(false)
+equal(ProfitAndLossWindow:IsShown(), true, "disabling party hiding restores the tracker immediately")
+ns.Controls.SetHideInParty(true)
+groupType = "raid"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), false, "both options cover raids")
+groupType = "party"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), false, "both options cover parties")
+
+SlashCmdList.PROFITANDLOSS("hide")
+groupType = "solo"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), false, "leaving a group does not undo a manual hide")
+SlashCmdList.PROFITANDLOSS("show")
+groupType = "party"
+fire(handler, "GROUP_ROSTER_UPDATE")
+SlashCmdList.PROFITANDLOSS("")
+equal(ProfitAndLossDB.hidden, true, "toggle changes the manual preference while auto-hidden")
+SlashCmdList.PROFITANDLOSS("")
+equal(ProfitAndLossDB.hidden, false, "second toggle restores the manual preference while auto-hidden")
+equal(ProfitAndLossWindow:IsShown(), false, "manual toggle does not bypass automatic hiding")
+groupType = "solo"
+fire(handler, "GROUP_ROSTER_UPDATE")
+equal(ProfitAndLossWindow:IsShown(), true, "tracker restores the toggled preference on leaving")
+
+local beforeGroupReload = H.Total(ProfitAndLossDB.history)
+local beforeGroupReloadSession = L.Net(ProfitAndLossDB.session)
+for _, kind in ipairs({ "party", "raid" }) do
+    groupType = kind
+    fire(handler, "GROUP_ROSTER_UPDATE")
+    fire(handler, "PLAYER_LOGOUT")
+    handler = loadAddon()
+    fire(handler, "GROUP_ROSTER_UPDATE") -- Can arrive before SavedVariables/UI initialization.
+    fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+    fire(handler, "GROUP_ROSTER_UPDATE")
+    fire(handler, "PLAYER_ENTERING_WORLD", kind == "party", kind == "raid")
+    equal(ProfitAndLossWindow:IsShown(), false, kind .. " setting applies on login/reload")
+    equal(ProfitAndLossDB.hidden, false, kind .. " auto-hidden logout does not persist a manual hide")
+    equal(ns.Controls.GetOptions().hideInParty, true, "party option survives login/reload")
+    equal(ns.Controls.GetOptions().hideInRaid, true, "raid option survives login/reload")
+end
+groupType = "solo"
+fire(handler, "PLAYER_LEAVING_WORLD")
+fire(handler, "PLAYER_ENTERING_WORLD", false, false)
+equal(ProfitAndLossWindow:IsShown(), true, "entering the world rechecks membership even without a roster event")
+equal(H.Total(ProfitAndLossDB.history), beforeGroupReload, "group settings and reloads preserve daily history")
+equal(L.Net(ProfitAndLossDB.session), beforeGroupReloadSession, "group settings and reloads preserve the session")
+equal(ProfitAndLossWindow.scripts.OnUpdate, nil, "tracker has no per-frame group polling")
+
+-- Theme changes repaint existing windows and retain accounting and preferences.
+local function sameColor(actual, expected, context)
+    assert(actual, context .. ": color was never set")
+    equal(actual[1] == expected[1] and actual[2] == expected[2] and actual[3] == expected[3],
+        true, context)
+end
+local themeHistory = ns.Controls.ExportHistory()
+local themeSession = L.Snapshot(ProfitAndLossDB.session)
+local themeScale, themePosition = ProfitAndLossDB.scale, ProfitAndLossDB.position
+local themeLocked, themeVisible = ProfitAndLossDB.locked, ProfitAndLossDB.hidden
+local themeWidgets = #widgets
+local T = ns.Theme
+settings = ProfitAndLossSettingsWindow
+settings.themeButtons.light.scripts.OnClick()
+equal(ProfitAndLossDB.theme, "light", "light theme selection is saved immediately")
+equal(settings.themeButtons.light.selected, true, "light choice is marked selected")
+equal(settings.themeButtons.dark.selected, false, "theme choices are mutually exclusive")
+equal(#widgets, themeWidgets, "switching themes does not rebuild the UI")
+sameColor(ProfitAndLossWindow.backdropColor, T.background, "tracker uses the light background")
+sameColor(settings.backdropColor, T.background, "existing settings window repaints immediately")
+sameColor(ProfitAndLossExportWindow.backdropColor, T.background, "existing export window repaints immediately")
+sameColor(settings.scaleField.textColor, T.text, "scale text follows the theme")
+sameColor(settings.exportButton.label.textColor, T.muted, "button captions follow the theme")
+sameColor(ProfitAndLossExportWindow.edit.textColor, T.text, "CSV text stays readable in light mode")
+sameColor(ProfitAndLossWindow.net.textColor, T.gain, "positive session net uses light profit color")
+sameColor(ProfitAndLossWindow.income.textColor, T.gain, "income uses light profit color")
+sameColor(ProfitAndLossWindow.spent.textColor, T.loss, "spending uses light loss color")
+equal(ProfitAndLossWindow.net:GetText():find(T.unitColor, 1, true) ~= nil, true,
+    "money units reformat for the new palette")
+settings.themeButtons.light.scripts.OnEnter(settings.themeButtons.light)
+settings.themeButtons.light.scripts.OnLeave(settings.themeButtons.light)
+sameColor(settings.themeButtons.light.backdropColor, T.selected, "selected theme survives hover and leave")
+sameColor(settings.themeButtons.light.backdropBorderColor, T.accent, "selected theme keeps its accent border")
+settings.exportButton.scripts.OnEnter(settings.exportButton)
+settings.exportButton.scripts.OnLeave(settings.exportButton)
+sameColor(settings.exportButton.backdropColor, T.button, "button leave uses the current palette")
+SlashCmdList.PROFITANDLOSS("history")
+sameColor(ProfitAndLossWindow.tabs.history.backdropColor, T.selected, "selected tab follows the theme")
+sameColor(ProfitAndLossWindow.tabs.history.label.textColor, T.text, "selected tab caption follows the theme")
+sameColor(ProfitAndLossWindow.historyRows[1].label.textColor, T.muted, "daily date labels follow the theme")
+sameColor(ProfitAndLossWindow.historyRows[1].net.textColor, T.gain, "daily profit follows the theme")
+ProfitAndLossWindow.historyRows[1].scripts.OnEnter(ProfitAndLossWindow.historyRows[1])
+sameColor(tooltipBodyColor, T.tooltipText, "shared game tooltips retain readable text in light mode")
+ProfitAndLossMinimapButton.scripts.OnEnter(ProfitAndLossMinimapButton)
+sameColor(tooltipTitleColor, T.tooltipAccent, "minimap tooltip remains readable with the game tooltip skin")
+ProfitAndLossMinimapButton.scripts.OnLeave(ProfitAndLossMinimapButton)
+
+-- Both palettes keep normal-sized text legible on panel and inset backgrounds.
+local function luminance(color)
+    local function linear(value)
+        return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
+    end
+    return 0.2126 * linear(color[1]) + 0.7152 * linear(color[2]) + 0.0722 * linear(color[3])
+end
+for _, name in ipairs({ "dark", "light" }) do
+    ns.Controls.SetTheme(name)
+    for _, role in ipairs({ "text", "muted", "dim", "gain", "loss" }) do
+        for _, backdrop in ipairs({ "background", "inset" }) do
+            local textLight, backdropLight = luminance(T[role]), luminance(T[backdrop])
+            local contrast = (math.max(textLight, backdropLight) + 0.05)
+                / (math.min(textLight, backdropLight) + 0.05)
+            equal(contrast >= 4.5, true, name .. " " .. role .. " text contrast on " .. backdrop)
+        end
+    end
+end
+equal(ns.Controls.ExportHistory(), themeHistory, "theme changes preserve every exported history field")
+for key, value in pairs(themeSession) do
+    equal(ProfitAndLossDB.session[key], value, "theme changes preserve session " .. key)
+end
+equal(ProfitAndLossDB.scale, themeScale, "theme changes preserve scale")
+equal(ProfitAndLossDB.position, themePosition, "theme changes preserve position")
+equal(ProfitAndLossDB.locked, themeLocked, "theme changes preserve lock preference")
+equal(ProfitAndLossDB.hidden, themeVisible, "theme changes preserve visibility preference")
+equal(ns.Controls.SetTheme("sepia"), false, "unknown theme is rejected")
+equal(ProfitAndLossDB.theme, "light", "invalid selection does not change the saved theme")
+
+groupType = "party"
+fire(handler, "GROUP_ROSTER_UPDATE")
+ns.Controls.SetTheme("dark")
+equal(ProfitAndLossWindow:IsShown(), false, "theme selection respects group hiding")
+groupType = "solo"
+fire(handler, "GROUP_ROSTER_UPDATE")
+SlashCmdList.PROFITANDLOSS("hide")
+ns.Controls.SetTheme("light")
+equal(ProfitAndLossWindow:IsShown(), false, "theme selection respects manual hiding")
+SlashCmdList.PROFITANDLOSS("show")
+fire(handler, "PLAYER_LOGOUT")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(ProfitAndLossDB.theme, "light", "theme choice survives login")
+equal(T.name, "light", "saved theme is applied before tracker construction")
+sameColor(ProfitAndLossWindow.backdropColor, T.background, "newly created tracker uses saved light theme")
+settings.themeButtons.dark.scripts.OnClick()
+equal(T.name, "dark", "dark selection restores the original palette")
+sameColor(ProfitAndLossWindow.backdropColor, T.background, "tracker repaints when returning to dark")
+sameColor(ProfitAndLossExportWindow.edit.textColor, T.text, "export text returns to dark mode colors")
+sameColor(ProfitAndLossWindow.tabs.session.backdropColor, T.selected, "theme change preserves active tab styling")
+fire(handler, "PLAYER_LOGOUT")
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", false, true)
+equal(ProfitAndLossDB.theme, "dark", "dark theme choice survives reload")
+ProfitAndLossDB.theme = "invalid-old-value"
+handler = loadAddon()
+fire(handler, "ADDON_LOADED", "ProfitAndLoss")
+fire(handler, "PLAYER_ENTERING_WORLD", true, false)
+equal(ProfitAndLossDB.theme, "dark", "invalid saved theme safely falls back to dark")
 print(string.format("Passed %d checks (ledger, formatting, and addon lifecycle).", checks))
