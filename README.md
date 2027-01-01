@@ -18,7 +18,7 @@ Drag the title to move the tracker. Click the minimap logo for settings, right-c
 
 Settings offer Dark or Light themes. Compact mode shows just the session net: drag it to move, click for history, or right-click for settings. Selecting the Session tab returns to the compact view.
 
-**Announce** shares your current session net in Say when solo, Party when grouped, or Raid when raiding. Matchmade groups use instance chat. The default message switches between "I've earned…", "I've lost…", and "I've broken even today." Enable or disable each context in settings and customise the message using `{gold}` for the balance in gold, including a minus sign for losses. Messages send only when you press Announce; disabled contexts don't fall back to another channel. Compact mode has a small `>` announce button. The message and channel preferences are saved per character.
+**Announce** shares your current session net in Say when solo, Party when grouped, or Raid when raiding. Matchmade groups use instance chat. In settings, choose **Profit**, **Debt**, or **Break-even**, edit its message, and press **Apply**. `{gold}` inserts the gold gained or lost without a minus sign. Break-even messages can omit it. The matching message is chosen when you press Announce on the tracker; compact mode uses a small `>` button. Each chat context can be disabled separately. Messages and channel preferences are saved per character.
 
 Settings include separate options to hide the tracker in parties and raids. It returns when you leave the group, unless manually hidden. Gold tracking continues while hidden.
 

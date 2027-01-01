@@ -456,7 +456,8 @@ ns.Controls = {
         return { scale = db.scale, visible = not db.hidden, locked = not not db.locked,
             minimapVisible = not db.minimapHidden, minimapAngle = db.minimapAngle,
             hideInParty = not not db.hideInParty, hideInRaid = not not db.hideInRaid,
-            theme = db.theme, compact = not not db.compact, announceText = db.announce.text,
+            theme = db.theme, compact = not not db.compact,
+            announceProfit = db.announce.profit, announceLoss = db.announce.loss, announceZero = db.announce.zero,
             announceSolo = db.announce.solo, announceParty = db.announce.party, announceRaid = db.announce.raid }
     end,
     SetCompact = function(compact)
@@ -464,10 +465,10 @@ ns.Controls = {
         update()
         refreshSettings()
     end,
-    SetAnnounceText = function(text)
-        local valid, message = Announce.ValidateText(text)
+    SetAnnounceText = function(kind, text)
+        local valid, message = Announce.ValidateText(text, kind)
         if not valid then say(message); return false end
-        db.announce.text = valid
+        db.announce[kind] = valid
         refreshSettings()
         return true
     end,
@@ -482,7 +483,7 @@ ns.Controls = {
         local inInstanceGroup = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
         local channel, context = Announce.Channel(IsInRaid(), IsInGroup(), inInstanceGroup, db.announce)
         if not channel then say("Announcements are disabled for " .. context .. "."); return false end
-        local message, reason = Announce.Format(db.announce.text, Ledger.Net(session))
+        local message, reason = Announce.Format(db.announce, Ledger.Net(session))
         if not message then say(reason); return false end
         if C_ChatInfo.InChatMessagingLockdown() then
             say("Chat announcements are currently unavailable.")

@@ -1103,26 +1103,39 @@ do
                                 { 12345, "1.2345" }, { 12340, "1.234" }, { -45000, "-4.5" } }) do
         equal(A.Gold(example[1]), example[2], "announcement gold formatting " .. example[1])
     end
-    equal(A.Format(A.defaultText, 40000), "I've earned 4 gold today.", "default announcement includes session net")
-    equal(A.Format(A.defaultText, -45000), "I've lost 4.5 gold today.", "default loss uses natural wording and an unsigned amount")
-    equal(A.Format(A.defaultText, 0), "I've broken even today.", "zero balance uses natural wording")
-    equal(A.Format(A.defaultText, -1), "I've lost 0.0001 gold today.", "small losses retain copper precision")
-    equal(A.Format(A.defaultText, 1), "I've earned 0.0001 gold today.", "small gains retain copper precision")
-    equal(A.Format(A.Restore({ text = A.defaultText }).text, -10000), "I've lost 1 gold today.",
+    local defaults = A.Restore(nil)
+    equal(A.Format(defaults, 40000), "I've earned 4 gold today.", "default announcement includes session net")
+    equal(A.Format(defaults, -45000), "I've lost 4.5 gold today.", "default loss uses natural wording and an unsigned amount")
+    equal(A.Format(defaults, 0), "I've broken even today.", "zero balance uses natural wording")
+    equal(A.Format(defaults, -1), "I've lost 0.0001 gold today.", "small losses retain copper precision")
+    equal(A.Format(defaults, 1), "I've earned 0.0001 gold today.", "small gains retain copper precision")
+    equal(A.Format(A.Restore({ text = A.defaults.profit }), -10000), "I've lost 1 gold today.",
         "previously saved default automatically gets natural loss wording")
-    equal(A.Format("100% net: {gold}", -12500), "100% net: -1.25", "custom percent text and losses remain literal")
-    equal(A.Format("{gold} / {gold}", 12345), "1.2345 / 1.2345", "repeated balance tokens are expanded")
-    equal(A.Format("Missing the token", 100), nil, "announcement must include the balance token")
-    equal(A.Format("bad\n{gold}", 100), nil, "multiline announcement is rejected")
-    equal(A.Format(string.rep("x", 201) .. "{gold}", 100), nil, "oversized template is rejected")
-    equal(A.Format(string.rep("{gold}", 25), 1000000000000000000), nil,
+    equal(A.Format({ loss = "100% down: {gold}" }, -12500), "100% down: 1.25", "custom debt text uses an unsigned loss")
+    equal(A.Format({ profit = "{gold} / {gold}" }, 12345), "1.2345 / 1.2345", "repeated balance tokens are expanded")
+    equal(A.Format({ zero = "No change: {gold} gold." }, 0), "No change: 0 gold.", "break-even message optionally accepts the token")
+    equal(A.Format({ profit = "Missing the token" }, 100), nil, "profit message must include the balance token")
+    equal(A.Format({ loss = "Missing the token" }, -100), nil, "debt message must include the balance token")
+    equal(A.Format({ profit = "bad\n{gold}" }, 100), nil, "multiline announcement is rejected")
+    equal(A.Format({ profit = string.rep("x", 201) .. "{gold}" }, 100), nil, "oversized template is rejected")
+    equal(A.Format({ profit = string.rep("{gold}", 25) }, 1000000000000000000), nil,
         "expanded messages exceeding the chat limit are rejected")
-    equal(A.Format(A.defaultText, 0/0), nil, "invalid balance cannot be announced")
+    equal(A.Format(defaults, 0/0), nil, "invalid balance cannot be announced")
     local restored = A.Restore({ text = "Net: {gold}", solo = false, raid = false, party = "broken" })
+    equal(restored.profit, "Net: {gold}", "legacy custom text migrates to the profit message")
+    equal(restored.loss, A.defaults.loss, "legacy settings get a separate default debt message")
+    equal(restored.zero, A.defaults.zero, "legacy settings get a separate default break-even message")
+    equal(restored.text, nil, "legacy shared message is retired")
     equal(restored.solo, false, "saved solo opt-out is retained")
     equal(restored.raid, false, "saved raid opt-out is retained")
     equal(restored.party, true, "invalid party preference restores the default")
-    equal(A.Restore({ text = "invalid" }).text, A.defaultText, "invalid saved message restores the default")
+    equal(A.Restore({ text = "invalid" }).profit, A.defaults.profit, "invalid saved message restores the default")
+    restored = A.Restore({ profit = "Up {gold}", text = "Old {gold}", loss = "Down {gold}", zero = "Even." })
+    equal(restored.profit, "Up {gold}", "separate profit text takes priority over legacy text")
+    equal(restored.loss, "Down {gold}", "custom debt text restores independently")
+    equal(restored.zero, "Even.", "custom break-even text needs no amount token")
+    equal(A.Restore({ loss = "bad", zero = "" }).loss, A.defaults.loss, "invalid debt text restores its own default")
+    equal(A.Restore({ loss = "bad", zero = "" }).zero, A.defaults.zero, "invalid break-even text restores its own default")
     local options = A.Restore(nil)
     equal(A.Channel(false, false, false, options), "SAY", "solo uses nearby Say chat")
     equal(A.Channel(false, true, false, options), "PARTY", "party uses party chat")
@@ -1138,7 +1151,8 @@ do
     -- Only the explicit buttons send chat; they use the current group at click time.
     equal(#sentMessages, 0, "no lifecycle event, setting, or money event announces automatically")
     settings = ProfitAndLossSettingsWindow
-    equal(settings.announceField:GetText(), ns.Announce.defaultText, "settings show the default announcement")
+    equal(settings.announceField:GetText(), ns.Announce.defaults.profit, "settings show the default profit announcement")
+    equal(settings.announceButton, nil, "settings have no duplicate announce button")
     equal(settings.toggles.announceSolo.value, true, "solo context is enabled by default")
     equal(settings.toggles.announceParty.value, true, "party context is enabled by default")
     equal(settings.toggles.announceRaid.value, true, "raid context is enabled by default")
@@ -1157,6 +1171,9 @@ do
         control.scripts.OnClick()
         equal(walletReads, reads, "announcement uses recorded totals without sampling the wallet")
     end
+    local function announce()
+        press(ProfitAndLossDB.compact and ProfitAndLossWindow.compactAnnounce or ProfitAndLossWindow.announceButton)
+    end
     groupType, instanceGroup = "solo", false
     fire(handler, "GROUP_ROSTER_UPDATE")
     ns.Controls.SetCompact(false)
@@ -1168,7 +1185,7 @@ do
         groupType = context[1]
         fire(handler, "GROUP_ROSTER_UPDATE")
         local before = #sentMessages
-        press(settings.announceButton)
+        announce()
         equal(#sentMessages, before + 1, context[1] .. " button sends exactly once")
         equal(sentMessages[#sentMessages].channel, context[2], "channel follows current " .. context[1] .. " membership")
     end
@@ -1184,17 +1201,57 @@ do
     settings.toggles.announceRaid.scripts.OnClick(settings.toggles.announceRaid)
     equal(settings.announceField:GetText(), "Session result: {gold} gold (100%).",
         "changing a channel preference preserves an unfinished message edit")
-    press(settings.announceButton)
-    equal(sentMessages[#sentMessages].text, "Session result: 4 gold (100%).", "settings announce saves and uses edited text")
-    equal(ProfitAndLossDB.announce.text, "Session result: {gold} gold (100%).", "custom template is saved per character")
+    before = #sentMessages
+    press(settings.announceApply)
+    equal(#sentMessages, before, "applying a message never announces")
+    announce()
+    equal(sentMessages[#sentMessages].text, "Session result: 4 gold (100%).", "tracker announce uses the applied profit text")
+    equal(ProfitAndLossDB.announce.profit, "Session result: {gold} gold (100%).", "custom profit template is saved per character")
     settings.announceField:SetText("Invalid message")
     settings.announceField.scripts.OnTextChanged(settings.announceField, true)
     before = #sentMessages
-    press(settings.announceButton)
-    equal(#sentMessages, before, "invalid draft never sends the previous message accidentally")
+    press(settings.announceApply)
+    equal(#sentMessages, before, "invalid draft never announces")
     equal(settings.announceField.focused, true, "invalid draft stays focused for correction")
     settings.announceField.scripts.OnEscapePressed(settings.announceField)
-    equal(settings.announceField:GetText(), ProfitAndLossDB.announce.text, "Escape restores the saved message")
+    equal(settings.announceField:GetText(), ProfitAndLossDB.announce.profit, "Escape restores the saved message")
+
+    press(settings.messageButtons.loss)
+    equal(settings.announceField:GetText(), ns.Announce.defaults.loss, "Debt tab exposes its own editable message")
+    settings.announceField:SetText("I'm down {gold} gold today.")
+    settings.announceField.scripts.OnTextChanged(settings.announceField, true)
+    press(settings.messageButtons.zero)
+    equal(settings.announceField:GetText(), ns.Announce.defaults.zero, "Break-even tab exposes its own editable message")
+    settings.announceField:SetText("Nothing gained or lost today.")
+    settings.announceField.scripts.OnTextChanged(settings.announceField, true)
+    press(settings.messageButtons.loss)
+    equal(settings.announceField:GetText(), "I'm down {gold} gold today.", "switching message tabs preserves unsaved debt text")
+    press(settings.announceApply)
+    equal(ProfitAndLossDB.announce.loss, "I'm down {gold} gold today.", "Apply saves the selected debt message")
+    equal(ProfitAndLossDB.announce.zero, ns.Announce.defaults.zero, "Apply leaves another tab's draft unsaved")
+    press(settings.messageButtons.zero)
+    equal(settings.announceField:GetText(), "Nothing gained or lost today.", "applying debt preserves the break-even draft")
+    settings.announceField.scripts.OnEnterPressed(settings.announceField)
+    equal(ProfitAndLossDB.announce.zero, "Nothing gained or lost today.", "Enter saves break-even text without a token")
+    press(settings.messageButtons.profit)
+    equal(settings.announceField:GetText(), ProfitAndLossDB.announce.profit, "editing debt and break-even preserves profit text")
+    equal(#sentMessages, before, "message tabs and edits never send chat")
+    press(settings.messageButtons.loss)
+    settings.announceField:SetText("Missing the amount")
+    settings.announceField.scripts.OnTextChanged(settings.announceField, true)
+    press(settings.announceApply)
+    equal(ProfitAndLossDB.announce.loss, "I'm down {gold} gold today.", "invalid debt draft keeps the saved debt message")
+    equal(settings.announceField.focused, true, "invalid debt draft stays focused for correction")
+    settings.announceField.scripts.OnEscapePressed(settings.announceField)
+    equal(settings.announceField:GetText(), ProfitAndLossDB.announce.loss, "Escape discards only the selected debt draft")
+    settings.announceField:SetText("Unapplied debt: {gold}")
+    settings.announceField.scripts.OnTextChanged(settings.announceField, true)
+    ns.Controls.SetTheme("dark")
+    equal(settings.announceField:GetText(), "Unapplied debt: {gold}", "theme refresh preserves a debt draft")
+    settings:Hide()
+    settings:Show()
+    equal(settings.announceField:GetText(), ProfitAndLossDB.announce.loss, "closing settings discards unapplied debt edits")
+    equal(#sentMessages, before, "invalid edits and closing settings never announce")
 
     for _, entry in ipairs({ { "solo", "announceSolo" }, { "party", "announceParty" }, { "raid", "announceRaid" } }) do
         groupType = entry[1]
@@ -1202,7 +1259,7 @@ do
         ns.Controls.SetAnnounceEnabled(entry[1], true)
         settings.toggles[entry[2]].scripts.OnClick(settings.toggles[entry[2]])
         before = #sentMessages
-        press(settings.announceButton)
+        announce()
         equal(#sentMessages, before, "disabled " .. entry[1] .. " context sends to no channel")
         equal(localMessages[#localMessages]:find("disabled", 1, true) ~= nil, true, "disabled context explains why nothing was sent")
         ns.Controls.SetAnnounceEnabled(entry[1], true)
@@ -1210,17 +1267,17 @@ do
     for _, context in ipairs({ "party", "raid" }) do
         groupType, instanceGroup = context, true
         fire(handler, "GROUP_ROSTER_UPDATE")
-        press(settings.announceButton)
+        announce()
         equal(sentMessages[#sentMessages].channel, "INSTANCE_CHAT", context .. " finder uses the correct instance channel")
         ns.Controls.SetAnnounceEnabled(context, false)
         before = #sentMessages
-        press(settings.announceButton)
+        announce()
         equal(#sentMessages, before, "instance chat respects the " .. context .. " opt-out")
         ns.Controls.SetAnnounceEnabled(context, true)
     end
     groupType, instanceGroup, chatLocked = "solo", false, true
     before = #sentMessages
-    press(settings.announceButton)
+    announce()
     equal(#sentMessages, before, "chat lockdown blocks an announcement")
     chatLocked = false
     fire(handler, "GROUP_ROSTER_UPDATE")
@@ -1231,6 +1288,7 @@ do
     equal(#sentMessages, before, "failed sends are not retried")
     chatFailure = false
     equal(ns.Controls.SetAnnounceEnabled("guild", true), false, "unsupported channels cannot be configured")
+    equal(ns.Controls.SetAnnounceText("unknown", "Text {gold}"), false, "unsupported message kinds cannot be configured")
     equal(ns.Controls.ExportHistory(), csvBefore, "announcements and channel preferences preserve every history field")
     for key, value in pairs(sessionBefore) do
         equal(ProfitAndLossDB.session[key], value, "announcements preserve session " .. key)
@@ -1240,13 +1298,14 @@ do
     handler = loadAddon()
     fire(handler, "ADDON_LOADED", "ProfitAndLoss")
     fire(handler, "PLAYER_ENTERING_WORLD", true, false)
-    equal(ns.Controls.GetOptions().announceText, "Session result: {gold} gold (100%).", "custom message survives login")
+    equal(ns.Controls.GetOptions().announceProfit, "Session result: {gold} gold (100%).", "custom profit message survives login")
+    equal(ns.Controls.GetOptions().announceLoss, "I'm down {gold} gold today.", "custom debt message survives login")
+    equal(ns.Controls.GetOptions().announceZero, "Nothing gained or lost today.", "custom break-even message survives login")
     equal(ns.Controls.GetOptions().announceRaid, false, "raid opt-out survives login")
     equal(ns.Controls.GetOptions().announceParty, true, "party preference survives login")
     equal(ns.Controls.GetOptions().announceSolo, true, "solo preference survives login")
     equal(#sentMessages, before, "login never announces automatically")
 
-    ns.Controls.SetAnnounceText(ns.Announce.defaultText)
     money = money - 85000
     fire(handler, "PLAYER_MONEY")
     equal(L.Net(ProfitAndLossDB.session), -45000, "loss fixture has a negative session balance")
@@ -1254,14 +1313,14 @@ do
     local lossHistory = ns.Controls.ExportHistory()
     press(ProfitAndLossWindow.announceButton)
     equal(#sentMessages, before + 1, "loss button sends exactly once")
-    equal(sentMessages[#sentMessages].text, "I've lost 4.5 gold today.", "button announces a session loss naturally")
+    equal(sentMessages[#sentMessages].text, "I'm down 4.5 gold today.", "button selects the saved debt message for a session loss")
     equal(ns.Controls.ExportHistory(), lossHistory, "announcing a loss preserves history")
     equal(L.Net(ProfitAndLossDB.session), -45000, "announcing a loss preserves the session balance")
     SlashCmdList.PROFITANDLOSS("reset")
     StaticPopupDialogs[popup].OnAccept()
     press(ProfitAndLossWindow.compactAnnounce)
     equal(#sentMessages, before + 2, "break-even button sends exactly once")
-    equal(sentMessages[#sentMessages].text, "I've broken even today.", "reset session announces breaking even")
+    equal(sentMessages[#sentMessages].text, "Nothing gained or lost today.", "reset session selects the saved break-even message")
     equal(ns.Controls.ExportHistory(), lossHistory, "reset and break-even announcement preserve history")
     before = #sentMessages
     fire(handler, "PLAYER_LEAVING_WORLD")

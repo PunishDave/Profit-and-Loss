@@ -3,6 +3,7 @@ local Theme = ns.Theme
 local Settings = {}
 ns.Settings = Settings
 local api, window, exportWindow
+local messageKeys = { profit = "announceProfit", loss = "announceLoss", zero = "announceZero" }
 
 local panel = Theme.Panel
 
@@ -116,7 +117,14 @@ function Settings.Refresh()
         control:SetBackdropBorderColor(unpack(control.selected and Theme.accent or Theme.border))
         control.label:SetTextColor(unpack(control.selected and Theme.text or Theme.muted))
     end
-    window.announceField:SetText(window.announcementDraft or options.announceText)
+    for kind, control in pairs(window.messageButtons) do
+        control.selected = kind == window.announcementKind
+        control:SetBackdropColor(unpack(control.selected and Theme.selected or Theme.button))
+        control:SetBackdropBorderColor(unpack(control.selected and Theme.accent or Theme.border))
+        control.label:SetTextColor(unpack(control.selected and Theme.text or Theme.muted))
+    end
+    window.announceField:SetText(window.announcementDrafts[window.announcementKind]
+        or options[messageKeys[window.announcementKind]])
     window.announceField:SetBackdropBorderColor(unpack(Theme.border))
     window.scaleField:SetText(tostring(options.scale))
     window.scaleField:SetBackdropBorderColor(unpack(Theme.border))
@@ -185,7 +193,7 @@ function Settings.Export()
 end
 
 local function buildSettings()
-    local frame = dialog("ProfitAndLossSettingsWindow", "Settings", 340, 484)
+    local frame = dialog("ProfitAndLossSettingsWindow", "Settings", 340, 520)
     frame.themeButtons = {
         dark = button(frame, "Dark", 154, function() api.SetTheme("dark") end),
         light = button(frame, "Light", 154, function() api.SetTheme("light") end),
@@ -227,11 +235,21 @@ local function buildSettings()
         hideInRaid = toggleRow(frame, "Hide when in raid", -260, function(value) api.SetHideInRaid(value) end),
         compact = toggleRow(frame, "Compact mode", -294, function(value) api.SetCompact(value) end),
     }
-    local messageLabel = label(frame, "Message ({gold} = session net)", 14, "muted")
-    messageLabel:SetPoint("TOPLEFT", 14, -342)
+    frame.announcementKind, frame.announcementDrafts = "profit", {}
+    frame.messageButtons = {}
+    for i, entry in ipairs({ { "profit", "Profit" }, { "loss", "Debt" }, { "zero", "Break-even" } }) do
+        local kind = entry[1]
+        local control = button(frame, entry[2], 100, function()
+            frame.announcementKind = kind
+            frame.announceField:ClearFocus()
+            Settings.Refresh()
+        end)
+        control:SetPoint("TOPLEFT", 14 + (i - 1) * 106, -338)
+        frame.messageButtons[kind] = control
+    end
     local announceField = CreateFrame("EditBox", nil, frame, "BackdropTemplate")
-    announceField:SetPoint("TOPLEFT", 14, -364)
-    announceField:SetPoint("TOPRIGHT", -100, -364)
+    announceField:SetPoint("TOPLEFT", 14, -374)
+    announceField:SetPoint("TOPRIGHT", -100, -374)
     announceField:SetHeight(26)
     panel(announceField, "inset")
     announceField:SetAutoFocus(false)
@@ -239,11 +257,11 @@ local function buildSettings()
     announceField:SetFont(Theme.font, 14, Theme.fontFlags)
     Theme.Bind(announceField, "SetTextColor", "text")
     announceField:SetScript("OnTextChanged", function(self, userInput)
-        if userInput then frame.announcementDraft = self:GetText() end
+        if userInput then frame.announcementDrafts[frame.announcementKind] = self:GetText() end
     end)
     local function applyAnnouncement()
-        if api.SetAnnounceText(announceField:GetText()) then
-            frame.announcementDraft = nil
+        if api.SetAnnounceText(frame.announcementKind, announceField:GetText()) then
+            frame.announcementDrafts[frame.announcementKind] = nil
             announceField:SetBackdropBorderColor(unpack(Theme.border))
             announceField:ClearFocus()
             return true
@@ -254,33 +272,31 @@ local function buildSettings()
     end
     announceField:SetScript("OnEnterPressed", applyAnnouncement)
     announceField:SetScript("OnEscapePressed", function(self)
-        frame.announcementDraft = nil
+        frame.announcementDrafts[frame.announcementKind] = nil
         self:ClearFocus()
         Settings.Refresh()
     end)
     frame.announceField = announceField
     frame.announceApply = button(frame, "Apply", 76, applyAnnouncement)
-    frame.announceApply:SetPoint("TOPRIGHT", -14, -364)
+    frame.announceApply:SetPoint("TOPRIGHT", -14, -374)
+    local messageLabel = label(frame, "{gold} = amount in gold", 13, "muted")
+    messageLabel:SetPoint("TOPLEFT", 14, -408)
     for i, entry in ipairs({ { "solo", "Solo (Say)", "announceSolo" },
                             { "party", "Party", "announceParty" }, { "raid", "Raid", "announceRaid" } }) do
         local context = entry[1]
-        local control = toggleRow(frame, entry[2], -402, function(value) api.SetAnnounceEnabled(context, value) end)
+        local control = toggleRow(frame, entry[2], -438, function(value) api.SetAnnounceEnabled(context, value) end)
         control:ClearAllPoints()
-        control:SetPoint("TOPLEFT", 14 + (i - 1) * 104, -402)
+        control:SetPoint("TOPLEFT", 14 + (i - 1) * 104, -438)
         control:SetSize(96, 26)
         frame.toggles[entry[3]] = control
     end
     frame.exportButton = button(frame, "Export history...", 148, Settings.Export)
-    frame.exportButton:SetPoint("BOTTOMLEFT", 14, 14)
-    frame.announceButton = button(frame, "Announce", 148, function()
-        if applyAnnouncement() then api.Announce() end
-    end)
-    frame.announceButton:SetPoint("BOTTOMRIGHT", -14, 14)
+    frame.exportButton:SetPoint("BOTTOM", 0, 14)
     frame:SetScript("OnShow", function() layout(frame); Settings.Refresh() end)
     frame:SetScript("OnHide", function()
         field:ClearFocus()
         announceField:ClearFocus()
-        frame.announcementDraft = nil
+        frame.announcementDrafts = {}
     end)
     return frame
 end
