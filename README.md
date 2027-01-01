@@ -6,7 +6,7 @@ A small gold tracker for World of Warcraft: Forever. Shows session income, spend
 
 ## Install
 
-Copy the `ProfitAndLoss` folder into `_forever_/Interface/AddOns`, or extract the [addon ZIP](dist/ProfitAndLoss-0.4.6.zip) there.
+Copy the `ProfitAndLoss` folder into `_forever_/Interface/AddOns`, or extract the [addon ZIP](dist/ProfitAndLoss-0.4.7.zip) there.
 
 ```text
 _forever_/Interface/AddOns/ProfitAndLoss/ProfitAndLoss.toc
@@ -14,7 +14,11 @@ _forever_/Interface/AddOns/ProfitAndLoss/ProfitAndLoss.toc
 
 Restart WoW and enable **Profit & Loss** in the AddOns menu. When updating, replace the addon folder and keep your `WTF` folder.
 
-Drag the title to move the tracker. Click the minimap coin button for settings, or drag it to move the button. Choose Dark or Light in settings. Theme, scale, position, visibility, and lock settings are saved per character. Scale defaults to 0.75 and supports 0.25–2.
+Drag the title to move the tracker. Click the minimap logo for settings, right-click it for history, or drag it to move the button. Hover for session, today, and seven-day totals. Theme, scale, position, visibility, and lock settings are saved per character. Scale defaults to 0.75 and supports 0.25–2.
+
+Settings offer Dark or Light themes. Compact mode shows just the session net: drag it to move, click for history, or right-click for settings. Selecting the Session tab returns to the compact view.
+
+**Announce** shares your current session net in Say when solo, Party when grouped, or Raid when raiding. Matchmade groups use instance chat. In settings, choose **Profit**, **Debt**, or **Break-even**, edit its message, and press **Apply**. `{gold}` inserts the gold gained or lost without a minus sign. Break-even messages can omit it. The matching message is chosen when you press Announce on the tracker; compact mode uses a small `>` button. Each chat context can be disabled separately. Messages and channel preferences are saved per character.
 
 Settings include separate options to hide the tracker in parties and raids. It returns when you leave the group, unless manually hidden. Gold tracking continues while hidden.
 

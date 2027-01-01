@@ -1,6 +1,7 @@
 local addonName, ns = ...
 local Ledger, Display, History = ns.Ledger, ns.Display, ns.History
 local Theme = ns.Theme
+local Announce = ns.Announce
 local db, session, window, historyDays, historyDay, dayTicker
 local worldReady = false
 local events = CreateFrame("Frame")
@@ -57,6 +58,11 @@ local function setMoney(label, amount, size, signed)
     label:SetFont(Theme.font, size, Theme.fontFlags)
 end
 
+local function summary()
+    return { session = Ledger.Net(session), today = Ledger.Net(db.history[historyDay]),
+        week = History.Total(db.history) }
+end
+
 local function constrainMoney(label, amount, width, signed)
     if label:GetStringWidth() > width then label:SetText(Display.CompactMoney(amount, signed)) end
 end
@@ -70,9 +76,21 @@ local function update()
     setMoney(window.income, session.income, 14)
     setMoney(window.spent, session.spent, 14)
     local isHistory = window.activeTab == "history"
+    local isCompact = db.compact and not isHistory
+    window.header:SetShown(not isCompact)
+    window.titleBar:SetShown(not isCompact)
+    window.closeButton:SetShown(not isCompact)
+    window.sessionView:SetShown(not isHistory and not isCompact)
+    window.historyView:SetShown(isHistory)
+    window.compactView:SetShown(isCompact)
+    for _, button in pairs(window.tabs) do button:SetShown(not isCompact) end
     local required = math.max(window.net:GetStringWidth() + 32,
         window.income:GetStringWidth() + 60, window.spent:GetStringWidth() + 60)
-    if isHistory then
+    if isCompact then
+        setMoney(window.compactNet, net, 20, true)
+        window.compactNet:SetTextColor(colorFor(net))
+        required = window.compactNet:GetStringWidth() + 56
+    elseif isHistory then
         required = Theme.width
         for i, day in ipairs(historyDays) do
             local row, entry = window.historyRows[i], db.history[day.key]
@@ -90,10 +108,12 @@ local function update()
             + window.historyTotal:GetStringWidth() + 44)
     end
     local width, height, scale = Display.Layout(isHistory, required,
-        UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale(), db.scale)
+        UIParent:GetWidth(), UIParent:GetHeight(), UIParent:GetEffectiveScale(), db.scale, isCompact)
     window:SetScale(scale)
     window:SetSize(width, height)
-    if isHistory then
+    if isCompact then
+        constrainMoney(window.compactNet, net, width - 56, true)
+    elseif isHistory then
         for i, day in ipairs(historyDays) do
             local row = window.historyRows[i]
             constrainMoney(row.net, Ledger.Net(db.history[day.key]), width - row.label:GetStringWidth() - 44, true)
@@ -105,6 +125,8 @@ local function update()
         constrainMoney(window.income, session.income, width - 60)
         constrainMoney(window.spent, session.spent, width - 60)
     end
+    if window.compactView.hovered then window.compactView:RefreshTooltip() end
+    ns.MinimapButton.RefreshTooltip(summary())
 end
 
 local function reset()
@@ -155,6 +177,27 @@ local function buttonText(button, caption, size)
     return label
 end
 
+local function announceButton(parent, caption, width)
+    local control = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    control:SetSize(width, 26)
+    panel(control, "button")
+    local label = buttonText(control, caption, 14)
+    control:SetScript("OnClick", function() ns.Controls.Announce() end)
+    control:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(unpack(Theme.hover))
+        self:SetBackdropBorderColor(unpack(Theme.accent))
+        label:SetTextColor(unpack(Theme.text))
+        if caption == ">" then tooltip(self, "Announce session balance", {}) end
+    end)
+    control:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(unpack(Theme.button))
+        self:SetBackdropBorderColor(unpack(Theme.border))
+        label:SetTextColor(unpack(Theme.muted))
+        GameTooltip:Hide()
+    end)
+    return control
+end
+
 local function buildWindow()
     local frame = CreateFrame("Frame", "ProfitAndLossWindow", UIParent, "BackdropTemplate")
     window = frame
@@ -169,6 +212,7 @@ local function buildWindow()
     titleBar:SetPoint("TOPLEFT", 1, -1)
     titleBar:SetPoint("TOPRIGHT", -1, -1)
     titleBar:SetHeight(29)
+    frame.titleBar = titleBar
     local p = db.position
     local anchors = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
         RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
@@ -180,6 +224,7 @@ local function buildWindow()
     end
 
     local header = CreateFrame("Frame", nil, frame)
+    frame.header = header
     header:SetPoint("TOPLEFT", 1, -1)
     header:SetPoint("TOPRIGHT", -32, -1)
     header:SetHeight(32)
@@ -192,6 +237,7 @@ local function buildWindow()
     title:SetText("Profit & Loss")
 
     local close = CreateFrame("Button", nil, frame, "BackdropTemplate")
+    frame.closeButton = close
     close:SetSize(26, 26)
     close:SetPoint("TOPRIGHT", -2, -2)
     panel(close, "header")
@@ -277,7 +323,9 @@ local function buildWindow()
     frame.spent = row("Out", -84, "loss")
     local resetButton = CreateFrame("Button", nil, sessionView, "BackdropTemplate")
     resetButton:SetSize(90, 26)
-    resetButton:SetPoint("BOTTOM", 0, 7)
+    resetButton:SetPoint("BOTTOM", -49, 7)
+    frame.announceButton = announceButton(sessionView, "Announce", 90)
+    frame.announceButton:SetPoint("BOTTOM", 49, 7)
     panel(resetButton, "button")
     local resetLabel = buttonText(resetButton, "Reset", 14)
     resetButton:SetScript("OnClick", function() StaticPopup_Show("PROFITANDLOSS_RESET") end)
@@ -354,6 +402,41 @@ local function buildWindow()
     frame.historyTotal = text(summary, 16, "text")
     frame.historyTotal:SetPoint("RIGHT")
 
+    local compact = CreateFrame("Button", nil, frame)
+    compact:SetAllPoints(frame)
+    compact:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    compact:RegisterForDrag("LeftButton")
+    compact:SetScript("OnMouseDown", function(self) self.suppressClick = false end)
+    compact:SetScript("OnDragStart", function(self)
+        self.suppressClick = true
+        self.hovered = false
+        GameTooltip:Hide()
+        if not db.locked then frame:StartMoving() end
+    end)
+    compact:SetScript("OnDragStop", function() frame:StopMovingOrSizing(); savePosition() end)
+    compact:SetScript("OnClick", function(self, mouseButton)
+        if self.suppressClick then return end
+        if mouseButton == "RightButton" then ns.Settings.Toggle() else ns.Controls.ShowHistory() end
+    end)
+    compact.RefreshTooltip = function(self)
+        local lines = {}
+        if session.openingNet == nil then
+            lines = { "In: " .. Display.Money(session.income, false, Theme.tooltipUnitColor),
+                "Out: " .. Display.Money(session.spent, false, Theme.tooltipUnitColor) }
+        end
+        tooltip(self, Display.Money(Ledger.Net(session), true, Theme.tooltipUnitColor), lines)
+    end
+    compact:SetScript("OnEnter", function(self) self.hovered = true; self:RefreshTooltip() end)
+    compact:SetScript("OnLeave", function(self) self.hovered = false; GameTooltip:Hide() end)
+    compact:SetScript("OnHide", function(self)
+        if self.hovered then self.hovered = false; GameTooltip:Hide() end
+    end)
+    frame.compactView = compact
+    frame.compactNet = text(compact, 20, "text")
+    frame.compactNet:SetPoint("LEFT", 12, 0)
+    frame.compactAnnounce = announceButton(compact, ">", 24)
+    frame.compactAnnounce:SetPoint("RIGHT", -6, 0)
+
     selectTab("session")
     frame:SetScript("OnShow", update)
     updateVisibility()
@@ -373,7 +456,52 @@ ns.Controls = {
         return { scale = db.scale, visible = not db.hidden, locked = not not db.locked,
             minimapVisible = not db.minimapHidden, minimapAngle = db.minimapAngle,
             hideInParty = not not db.hideInParty, hideInRaid = not not db.hideInRaid,
-            theme = db.theme }
+            theme = db.theme, compact = not not db.compact,
+            announceProfit = db.announce.profit, announceLoss = db.announce.loss, announceZero = db.announce.zero,
+            announceSolo = db.announce.solo, announceParty = db.announce.party, announceRaid = db.announce.raid }
+    end,
+    SetCompact = function(compact)
+        db.compact = not not compact
+        update()
+        refreshSettings()
+    end,
+    SetAnnounceText = function(kind, text)
+        local valid, message = Announce.ValidateText(text, kind)
+        if not valid then say(message); return false end
+        db.announce[kind] = valid
+        refreshSettings()
+        return true
+    end,
+    SetAnnounceEnabled = function(context, enabled)
+        if not Announce.ValidContext(context) then return false end
+        db.announce[context] = not not enabled
+        refreshSettings()
+        return true
+    end,
+    Announce = function()
+        if not session or not worldReady then return false end
+        local inInstanceGroup = LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+        local channel, context = Announce.Channel(IsInRaid(), IsInGroup(), inInstanceGroup, db.announce)
+        if not channel then say("Announcements are disabled for " .. context .. "."); return false end
+        local message, reason = Announce.Format(db.announce, Ledger.Net(session))
+        if not message then say(reason); return false end
+        if C_ChatInfo.InChatMessagingLockdown() then
+            say("Chat announcements are currently unavailable.")
+            return false
+        end
+        -- Called directly from a button click so Say retains its hardware event.
+        -- Never queue or retry a message after the player's group changes.
+        local sent = pcall(C_ChatInfo.SendChatMessage, message, channel)
+        if not sent then say("The announcement could not be sent.") end
+        return sent
+    end,
+    GetSummary = function()
+        if rollHistory() then update() end
+        return summary()
+    end,
+    ShowHistory = function()
+        selectTab("history")
+        ns.Controls.SetVisible(true)
     end,
     SetTheme = function(name)
         if not Theme.Set(name) then return false end
@@ -461,6 +589,8 @@ events:SetScript("OnEvent", function(self, event, ...)
         if type(ProfitAndLossDB) ~= "table" then ProfitAndLossDB = {} end
         db = ProfitAndLossDB
         if not Theme.Set(db.theme) then db.theme = "dark"; Theme.Set(db.theme) end
+        db.font, db.fontSize = nil, nil
+        db.announce = Announce.Restore(db.announce)
         -- Older saves did not date sessions. Infer their last realm day before
         -- the history window is advanced for this login; do not edit history.
         if type(db.session) == "table" and db.session.day == nil and type(db.history) == "table" then
