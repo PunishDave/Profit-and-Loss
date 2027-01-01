@@ -10,9 +10,12 @@ local Theme = {
     width = 280,
     sessionHeight = 206,
     historyHeight = 306,
+    compactWidth = 160,
+    compactHeight = 40,
     -- Shared game tooltips keep WoW's own background.
     tooltipText = { 0.95, 0.95, 0.95 },
     tooltipAccent = { 0.09, 0.52, 0.82 },
+    tooltipUnitColor = "|cffb8b8b8",
     backdrop = {
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Buttons\\WHITE8X8",

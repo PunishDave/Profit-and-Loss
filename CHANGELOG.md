@@ -1,3 +1,10 @@
+# 0.4.7
+
+- Add an optional compact view with session details on hover and quick access to history and settings.
+- Show session, today, and seven-day totals when hovering over the minimap logo; right-click it to open history.
+- Add manual session announcements with natural profit, loss, and break-even messages, custom text, and separate Solo (Say), Party, and Raid preferences, saved per character.
+- Keep the export window above settings so its text can be selected and copied, including when reopening it.
+
 # 0.4.6
 
 - Use the app logo for the minimap button and in-game addon list.

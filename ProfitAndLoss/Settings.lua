@@ -38,21 +38,29 @@ local function button(parent, caption, width, onClick, background)
     return control
 end
 
+local function sizeExportText(edit, width)
+    edit:SetWidth(math.max(120, width))
+    edit:SetHeight(math.max(150, edit:GetNumLines() * 15 + 16))
+end
+
 local function layout(frame)
     local scale = api.GetWindowScale()
     scale = math.min(scale, math.max(32, UIParent:GetHeight() - 16) / frame.baseHeight)
+    scale = math.min(scale, math.max(32, UIParent:GetWidth() - 16) / math.min(frame.baseWidth, 340))
     frame:SetScale(scale)
     frame:SetSize(math.min(frame.baseWidth, math.max(32, (UIParent:GetWidth() - 16) / scale)), frame.baseHeight)
-    if frame.edit then frame.edit:SetWidth(math.max(160, frame:GetWidth() - 68)) end
+    if frame.edit then sizeExportText(frame.edit, math.max(160, frame:GetWidth() - 68)) end
+    if frame.filename then frame.filename:SetHeight(24) end
 end
 
-local function dialog(name, title, width, height)
+local function dialog(name, title, width, height, strata)
     local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
     frame:Hide()
     frame.baseWidth, frame.baseHeight = width, height
     frame:SetSize(width, height)
     frame:SetPoint("CENTER")
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata(strata or "DIALOG")
+    frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -108,6 +116,8 @@ function Settings.Refresh()
         control:SetBackdropBorderColor(unpack(control.selected and Theme.accent or Theme.border))
         control.label:SetTextColor(unpack(control.selected and Theme.text or Theme.muted))
     end
+    window.announceField:SetText(window.announcementDraft or options.announceText)
+    window.announceField:SetBackdropBorderColor(unpack(Theme.border))
     window.scaleField:SetText(tostring(options.scale))
     window.scaleField:SetBackdropBorderColor(unpack(Theme.border))
     for key, control in pairs(window.toggles) do
@@ -117,7 +127,7 @@ function Settings.Refresh()
 end
 
 local function buildExport()
-    local frame = dialog("ProfitAndLossExportWindow", "Export", 600, 348)
+    local frame = dialog("ProfitAndLossExportWindow", "Export", 600, 348, "FULLSCREEN_DIALOG")
     local help = label(frame, "Copy and save as .csv.", 13, "muted")
     help:SetPoint("TOPLEFT", 14, -46)
     help:SetPoint("TOPRIGHT", -14, -46)
@@ -150,7 +160,7 @@ local function buildExport()
         if userInput then self:SetText(frame.csv); self:HighlightText() end
     end)
     scroll:SetScrollChild(edit)
-    scroll:SetScript("OnSizeChanged", function(_, width) edit:SetWidth(math.max(120, width)) end)
+    scroll:SetScript("OnSizeChanged", function(_, width) sizeExportText(edit, width) end)
     frame.edit, frame.scroll = edit, scroll
     local select = button(frame, "Select all", 110, function() edit:SetFocus(); edit:HighlightText() end)
     select:SetPoint("BOTTOM", 0, 14)
@@ -165,15 +175,17 @@ function Settings.Export()
     exportWindow.csv, exportWindow.filenameValue = api.ExportHistory()
     exportWindow.filename:SetText(exportWindow.filenameValue)
     exportWindow.edit:SetText(exportWindow.csv)
+    layout(exportWindow)
     exportWindow.scroll:SetVerticalScroll(0)
     exportWindow:Show()
+    exportWindow:Raise()
     exportWindow.edit:SetCursorPosition(0)
     exportWindow.edit:SetFocus()
     exportWindow.edit:HighlightText()
 end
 
 local function buildSettings()
-    local frame = dialog("ProfitAndLossSettingsWindow", "Settings", 340, 342)
+    local frame = dialog("ProfitAndLossSettingsWindow", "Settings", 340, 484)
     frame.themeButtons = {
         dark = button(frame, "Dark", 154, function() api.SetTheme("dark") end),
         light = button(frame, "Light", 154, function() api.SetTheme("light") end),
@@ -213,11 +225,63 @@ local function buildSettings()
         minimapVisible = toggleRow(frame, "Show minimap button", -192, function(value) api.SetMinimapVisible(value) end),
         hideInParty = toggleRow(frame, "Hide when in party", -226, function(value) api.SetHideInParty(value) end),
         hideInRaid = toggleRow(frame, "Hide when in raid", -260, function(value) api.SetHideInRaid(value) end),
+        compact = toggleRow(frame, "Compact mode", -294, function(value) api.SetCompact(value) end),
     }
-    frame.exportButton = button(frame, "Export history...", 180, Settings.Export)
-    frame.exportButton:SetPoint("BOTTOM", 0, 14)
+    local messageLabel = label(frame, "Message ({gold} = session net)", 14, "muted")
+    messageLabel:SetPoint("TOPLEFT", 14, -342)
+    local announceField = CreateFrame("EditBox", nil, frame, "BackdropTemplate")
+    announceField:SetPoint("TOPLEFT", 14, -364)
+    announceField:SetPoint("TOPRIGHT", -100, -364)
+    announceField:SetHeight(26)
+    panel(announceField, "inset")
+    announceField:SetAutoFocus(false)
+    announceField:SetMaxLetters(200)
+    announceField:SetFont(Theme.font, 14, Theme.fontFlags)
+    Theme.Bind(announceField, "SetTextColor", "text")
+    announceField:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then frame.announcementDraft = self:GetText() end
+    end)
+    local function applyAnnouncement()
+        if api.SetAnnounceText(announceField:GetText()) then
+            frame.announcementDraft = nil
+            announceField:SetBackdropBorderColor(unpack(Theme.border))
+            announceField:ClearFocus()
+            return true
+        end
+        announceField:SetBackdropBorderColor(unpack(Theme.loss))
+        announceField:SetFocus()
+        return false
+    end
+    announceField:SetScript("OnEnterPressed", applyAnnouncement)
+    announceField:SetScript("OnEscapePressed", function(self)
+        frame.announcementDraft = nil
+        self:ClearFocus()
+        Settings.Refresh()
+    end)
+    frame.announceField = announceField
+    frame.announceApply = button(frame, "Apply", 76, applyAnnouncement)
+    frame.announceApply:SetPoint("TOPRIGHT", -14, -364)
+    for i, entry in ipairs({ { "solo", "Solo (Say)", "announceSolo" },
+                            { "party", "Party", "announceParty" }, { "raid", "Raid", "announceRaid" } }) do
+        local context = entry[1]
+        local control = toggleRow(frame, entry[2], -402, function(value) api.SetAnnounceEnabled(context, value) end)
+        control:ClearAllPoints()
+        control:SetPoint("TOPLEFT", 14 + (i - 1) * 104, -402)
+        control:SetSize(96, 26)
+        frame.toggles[entry[3]] = control
+    end
+    frame.exportButton = button(frame, "Export history...", 148, Settings.Export)
+    frame.exportButton:SetPoint("BOTTOMLEFT", 14, 14)
+    frame.announceButton = button(frame, "Announce", 148, function()
+        if applyAnnouncement() then api.Announce() end
+    end)
+    frame.announceButton:SetPoint("BOTTOMRIGHT", -14, 14)
     frame:SetScript("OnShow", function() layout(frame); Settings.Refresh() end)
-    frame:SetScript("OnHide", function() field:ClearFocus() end)
+    frame:SetScript("OnHide", function()
+        field:ClearFocus()
+        announceField:ClearFocus()
+        frame.announcementDraft = nil
+    end)
     return frame
 end
 
